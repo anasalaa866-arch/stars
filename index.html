@@ -15449,7 +15449,7 @@ function predRender(){
     const q = (typeof _ordersSearchQuery !== 'undefined' && _ordersSearchQuery) ? String(_ordersSearchQuery).toLowerCase() : '';
     const shown = q ? list.filter(o => [o.id, o.name, o.phone, o.area, o.addr].join(' ').toLowerCase().includes(q)) : list;
     box.innerHTML = `<div style="margin:10px 0 8px;padding:10px 12px;border-radius:12px;background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.3);font-size:12.5px;line-height:1.7">
-        🔮 <b>${list.length} طلب متوقع ينزلك</b><br><span style="color:var(--muted)">طلبات لسه متوزعتش، وانت أنسب مندوب ليها بالمنطقة. ده توقع بس — التوزيع النهائي من المحاسب.</span></div>`
+        🔮 <b>${list.length} طلب متوقع ينزلك</b><br><span style="color:var(--muted)">طلبات لسه متوزعتش، والتوقع إنها هتنزلك (من التوزيع اللي فات في نفس المنطقة). ده توقع بس — التوزيع النهائي من المحاسب.</span></div>`
       + (shown.length ? shown.map(o => `<div class="order-card${o.riskHigh ? ' risk-high' : ''}" style="opacity:.95">
           ${o.riskHigh ? '<div class="risk-bar">🚨 طلب High risk — اتصل بالعميل وأكد قبل ما تتحرك</div>' : ''}
           <div class="order-card-head" style="cursor:default">
@@ -15461,6 +15461,7 @@ function predRender(){
               ${o.addr ? `<div class="order-addr-preview">${escapeHtml(o.addr)}</div>` : ''}
             </div>
             <div class="order-badges">
+              ${o.match != null ? `<span class="badge" style="background:rgba(124,58,237,.15);color:#7c3aed">🔮 ${Number(o.match)}%</span>` : ''}
               ${o.express ? '<span class="badge" style="background:rgba(239,68,68,.15);color:#ef4444">⚡ مستعجل</span>' : ''}
               ${o.paid ? '<span class="badge" style="background:rgba(59,130,246,.15);color:#3b82f6">💳 مدفوع</span>' : `<span class="badge" style="background:rgba(16,185,129,.15);color:#10b981">💵 ${Number(o.due).toLocaleString('en-US')} ج</span>`}
             </div>
