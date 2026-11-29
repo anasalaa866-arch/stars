@@ -15106,6 +15106,7 @@ function buildFilterChips(withMeOrders){
   const express = withMeOrders.filter(o => o.deliveryType === 'express').length;
   const late = withMeOrders.filter(isOrderLate).length;
   const cod = withMeOrders.filter(o => !o.paid).length;
+  const risk = withMeOrders.filter(o => o.riskHigh).length;   // 🚨 v251
 
   // اجمع المناطق الفريدة
   const zones = {};
@@ -15119,6 +15120,11 @@ function buildFilterChips(withMeOrders){
     <span class="count">${all}</span>الكل
   </div>`;
 
+  if(risk > 0){
+    html += `<div class="fchip ${_activeFilter === 'risk' ? 'active' : ''}" data-filter="risk" onclick="applyFilter('risk')" style="${_activeFilter !== 'risk' ? 'border-color:#dc2626;color:#dc2626;font-weight:800' : 'background:#dc2626;border-color:#dc2626;color:#fff'}">
+      <span class="count">${risk}</span>🚨 High risk
+    </div>`;
+  }
   if(express > 0){
     html += `<div class="fchip ${_activeFilter === 'express' ? 'active' : ''}" data-filter="express" onclick="applyFilter('express')">
       <span class="count">${express}</span>⚡ مستعجل
@@ -15150,6 +15156,7 @@ function filterOrders(orders){
   if(_activeFilter === 'express') return orders.filter(o => o.deliveryType === 'express');
   if(_activeFilter === 'late') return orders.filter(isOrderLate);
   if(_activeFilter === 'cod') return orders.filter(o => !o.paid);
+  if(_activeFilter === 'risk') return orders.filter(o => o.riskHigh);
   if(_activeFilter.startsWith('zone:')){
     const zone = _activeFilter.substring(5);
     return orders.filter(o => (o.assignedZone || '').trim() === zone);
