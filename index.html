@@ -510,6 +510,8 @@ a{color:inherit;text-decoration:none}
 .order-card{background:var(--card);border:1px solid var(--border);border-radius:14px;margin-bottom:10px;overflow:hidden;transition:border-color .15s}
 .order-card.pending-pickup{border-color:rgba(245,158,11,.3);background:linear-gradient(180deg,rgba(245,158,11,.05),var(--card))}
 .order-card.late-order{border-color:rgba(239,68,68,.4);background:linear-gradient(180deg,rgba(239,68,68,.05),var(--card))}
+.order-card.risk-high{border:2px solid #dc2626;background:linear-gradient(180deg,rgba(220,38,38,.09),var(--card))}
+.risk-bar{background:#dc2626;color:#fff;font-size:12.5px;font-weight:800;padding:6px 12px;text-align:center}
 .order-card.cancelled-order{border-color:rgba(239,68,68,.5);background:linear-gradient(180deg,rgba(239,68,68,.08),var(--card));opacity:.92}
 .order-card-head{padding:12px 14px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;cursor:pointer}
 .order-card-head:active{background:var(--elev)}
@@ -15557,8 +15559,9 @@ function renderOrderCard(o, tabId){
 
   const extraClass = tabId === 'new-orders' ? 'pending-pickup' : tabId === 'cancelled' ? 'cancelled-order' : (isLate ? 'late-order' : '');
 
-  return `<div class="order-card ${extraClass}" id="card-${o.id}" onclick="toggleCard(event, '${o.id}')">
+  return `<div class="order-card ${extraClass}${o.riskHigh && tabId !== 'cancelled' ? ' risk-high' : ''}" id="card-${o.id}" onclick="toggleCard(event, '${o.id}')">
     ${seqBadge}
+    ${o.riskHigh && tabId !== 'cancelled' ? '<div class="risk-bar">🚨 طلب High risk — اتصل بالعميل وأكد قبل ما تتحرك</div>' : ''}
     <div class="order-card-head">
       <div style="flex:1;min-width:0">
         <div class="order-id">${o.id}</div>
