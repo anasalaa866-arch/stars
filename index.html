@@ -15261,12 +15261,13 @@ function ofdDecorate(){
     const card = document.getElementById('card-' + o.id);
     if(!card || !card.closest('#tab-with-me')) continue;
     const s = _ofd.st[o.id] || {}; const sent = s.sent_at || o.ofdSentAt;
-    const note = s.note || o.ofdNote;
+    const note = s.note || o.ofdNote, loc = s.loc || o.ofdLoc;
     const el = document.createElement('div'); el.className = 'ofd-line';
     el.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:12.5px';
     el.innerHTML = (sent ? `<span style="color:#34d399">📲 اتبعت ${new Date(sent).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}</span>
         <button onclick="event.stopPropagation();ofdChatOpen('${_ofdEsc(o.id)}')" style="background:${(s.unread || s.note_new) ? '#dc2626' : 'transparent'};color:${(s.unread || s.note_new) ? '#fff' : 'inherit'};border:1px solid var(--border);padding:4px 10px;border-radius:8px;font-family:inherit;font-size:12px">💬 الشات${s.unread ? ' 🔔 ' + s.unread : ''}${s.note_new ? ' 📝' : ''}</button>`
       : (s.error ? `<span style="color:#fca5a5">❌ الرسالة ماتبعتتش: ${_ofdEsc(s.error)}</span>` : `<span style="color:var(--muted)">📲 لسه ماتبعتش «خرج للتوصيل»</span>`))
+      + (loc ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}" target="_blank" onclick="event.stopPropagation()" style="background:#2563eb;color:#fff;border-radius:8px;padding:5px 10px;text-decoration:none;font-weight:700">🗺️ افتح لوكيشن العميل</a>` : '')
       + (note ? `<div style="width:100%;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);color:#fbbf24;border-radius:8px;padding:6px 8px;white-space:pre-wrap">📝 تعليمات العميل: ${_ofdEsc(note)}</div>` : '');
     const head = card.querySelector('.order-card-head');
     if(head) head.after(el); else card.prepend(el);
@@ -15280,12 +15281,13 @@ async function ofdChatOpen(orderId){
     const out = m.dir === 'out';
     const media = m.media ? (String(m.mime || '').startsWith('image/') ? `<img data-ofdmedia="${m.id}" style="max-width:100%;border-radius:8px;display:block;min-height:60px;background:rgba(255,255,255,.06)">`
       : String(m.mime || '').startsWith('audio/') ? `<audio data-ofdmedia="${m.id}" controls style="width:220px"></audio>` : `<a data-ofdmedia="${m.id}" data-dl="1" style="color:#60a5fa">📎 ${_ofdEsc(m.filename || 'ملف')}</a>`) : '';
-    const body = m.body && !/^\((image|audio|video|document|sticker)\)$/.test(m.body) ? `<div style="white-space:pre-wrap">${_ofdEsc(m.body)}</div>` : '';
+    const body = m.body && !/^\((image|audio|video|document|sticker)\)$/.test(m.body) ? `<div style="white-space:pre-wrap">${_ofdEsc(m.body).replace(/(https:\/\/maps\.google\.com\/\?q=[\d.,-]+)/g, '<a href="$1" target="_blank" style="color:#93c5fd">🗺️ افتح الخريطة</a>')}</div>` : '';
     return `<div style="display:flex;justify-content:${out ? 'flex-start' : 'flex-end'};margin:6px 0"><div style="max-width:82%;background:${out ? '#14532d' : '#334155'};color:#fff;border-radius:12px;padding:8px 10px;font-size:13.5px">
       ${media}${body}<div style="font-size:10.5px;opacity:.7;margin-top:3px;font-family:Roboto">${out ? _ofdEsc(m.by || 'كافيلاكس') + ' · ' : 'العميل · '}${new Date(m.ts).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}</div></div></div>`;
   };
   _ofdModal('ofd-chat', `💬 شات طلب #${_ofdEsc(String(orderId).replace(/^SH-/, ''))} <span style="font-size:11px;font-weight:400;color:var(--muted)">(قراءة بس)</span>`,
-    (r.note ? `<div style="background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);color:#fbbf24;border-radius:8px;padding:8px;margin-bottom:8px;white-space:pre-wrap">📝 تعليمات العميل: ${_ofdEsc(r.note)}</div>` : '')
+    (r.loc ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.loc)}" target="_blank" style="display:block;text-align:center;background:#2563eb;color:#fff;border-radius:10px;padding:10px;margin-bottom:8px;text-decoration:none;font-weight:800">🗺️ افتح لوكيشن العميل${r.loc_name ? ' — ' + _ofdEsc(r.loc_name) : ''}</a>` : '')
+    + (r.note ? `<div style="background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);color:#fbbf24;border-radius:8px;padding:8px;margin-bottom:8px;white-space:pre-wrap">📝 تعليمات العميل: ${_ofdEsc(r.note)}</div>` : '')
     + `<div>${(r.messages || []).map(bubble).join('') || '<div style="color:var(--muted);text-align:center;padding:16px">مفيش رسايل</div>'}</div>`);
   document.querySelectorAll('#ofd-chat [data-ofdmedia]').forEach(async el => {
     try{
