@@ -15092,6 +15092,154 @@ function filterOrders(orders){
   return orders;
 }
 
+// ═══ 🚚 v928: «طلبك خرج للتوصيل» — المندوب بيبعت للعملاء + يشوف الشات (قراءة بس) ═══
+let _ofd = { prof:null, st:{}, seen:{}, timer:null, sel:new Set() };
+const _ofdEsc = s => escapeHtml(String(s ?? ''));
+function _ofdModal(id, title, body){
+  let m = document.getElementById(id);
+  if(!m){ m = document.createElement('div'); m.id = id;
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9500;display:flex;align-items:flex-end;justify-content:center';
+    m.onclick = e => { if(e.target === m) m.remove(); };
+    document.body.appendChild(m); }
+  m.innerHTML = `<div style="background:var(--elev,#1e293b);color:var(--text,#fff);width:min(640px,100vw);max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 22px;font-family:Cairo,sans-serif">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="font-size:16px">${title}</b><button onclick="document.getElementById('${id}').remove()" style="margin-inline-start:auto;background:none;border:none;color:inherit;font-size:22px">×</button></div>${body}</div>`;
+  return m;
+}
+const _ofdInp = 'width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid var(--border,#334155);background:var(--bg,#0f172a);color:inherit;font-size:15px;font-family:inherit;box-sizing:border-box;margin:4px 0 10px';
+async function ofdLoadProfile(){ try{ _ofd.prof = await api('/api/courier/ofd/profile'); }catch(_){ _ofd.prof = null; } ofdRenderBar(); return _ofd.prof; }
+function ofdRenderBar(){
+  let bar = document.getElementById('ofd-bar');
+  const fb = document.getElementById('filter-bar'); if(!fb) return;
+  if(!bar){ bar = document.createElement('div'); bar.id = 'ofd-bar'; fb.parentNode.insertBefore(bar, fb); }
+  const p = _ofd.prof;
+  if(!p || !p.on){ bar.innerHTML = ''; return; }
+  const modeTxt = p.mode === 'sheet' ? '🧾 مع ورقة التوصيل' : '👆 أنا بحدد';
+  bar.innerHTML = `<div style="display:flex;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap">
+    <button onclick="ofdSendOpen()" style="background:#16a34a;color:#fff;border:none;padding:8px 12px;border-radius:10px;font-weight:800;font-family:inherit;font-size:13px">📲 ابعت «خرج للتوصيل»</button>
+    <button onclick="ofdProfileOpen()" style="background:transparent;color:inherit;border:1px solid var(--border);padding:8px 10px;border-radius:10px;font-family:inherit;font-size:12.5px">${p.ready ? '⚙️ بياناتي' : '⚠️ كمّل بياناتك'}</button>
+    <span style="font-size:11.5px;color:var(--muted)">الإرسال: <b>${modeTxt}</b></span></div>`;
+}
+function ofdProfileOpen(){
+  const p = _ofd.prof || {}, s = p.suggest || {};
+  const tplSt = x => x === 'APPROVED' ? '✅' : x === 'NOT_FOUND' ? '—' : '⏳ ' + x;
+  _ofdModal('ofd-prof', '⚙️ بياناتي للعملاء', `
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">البيانات دي بتظهر للعميل في رسالة «طلبك خرج للتوصيل».</div>
+    <label>اسمك اللي يظهر للعميل</label><input id="ofd-p-name" style="${_ofdInp}" value="${_ofdEsc(p.name || s.name)}">
+    <label>رقم موبايلك (زرار «واتساب المندوب» بيفتحه)</label><input id="ofd-p-phone" inputmode="tel" style="${_ofdInp};direction:ltr" value="${_ofdEsc(p.phone || s.phone)}">
+    <label>لينك InstaPay بتاعك</label><input id="ofd-p-ipn" style="${_ofdInp};direction:ltr" placeholder="https://ipn.eg/S/…" value="${_ofdEsc(p.ipn)}">
+    <div style="font-size:11.5px;color:var(--muted);margin:-6px 0 10px">من تطبيق InstaPay ← «مشاركة لينك الدفع» ← انسخه والزقه هنا</div>
+    <label>الوصول المتوقع (افتراضي)</label><input id="ofd-p-eta" style="${_ofdInp}" placeholder="من 10ص إلى 8م" value="${_ofdEsc(p.eta)}">
+    <label>إمتى الرسايل تتبعت؟</label>
+    <div style="display:flex;flex-direction:column;gap:6px;margin:4px 0 12px">
+      <label style="display:flex;gap:8px;align-items:flex-start;padding:10px;border:1.5px solid var(--border);border-radius:10px"><input type="radio" name="ofd-mode" value="sheet" ${p.mode === 'sheet' ? 'checked' : ''}> <span><b>🧾 مع ورقة التوصيل</b><br><span style="font-size:12px;color:var(--muted)">أول ما تستلم الطلبات، الرسايل تروح لكلهم مرة واحدة</span></span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;padding:10px;border:1.5px solid var(--border);border-radius:10px"><input type="radio" name="ofd-mode" value="manual" ${p.mode !== 'sheet' ? 'checked' : ''}> <span><b>👆 أنا هحدد</b><br><span style="font-size:12px;color:var(--muted)">تختار طلب أو كذا طلب أو منطقة كاملة وتبعت وقت ما تحب</span></span></label>
+    </div>
+    <button onclick="ofdProfileSave(this)" style="width:100%;background:var(--accent,#3b82f6);color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-family:inherit;font-size:15px">💾 حفظ</button>
+    <div style="font-size:11px;color:var(--muted);margin-top:10px">القوالب: كاش ${tplSt(p.tpl?.cod)} · مدفوع ${tplSt(p.tpl?.paid)}</div>`);
+}
+async function ofdProfileSave(btn){
+  const v = id => document.getElementById(id).value;
+  const mode = document.querySelector('input[name=ofd-mode]:checked')?.value || 'manual';
+  btn.disabled = true;
+  try{
+    await api('/api/courier/ofd/profile', { method:'POST', body:{ name:v('ofd-p-name'), phone:v('ofd-p-phone'), ipn:v('ofd-p-ipn'), eta:v('ofd-p-eta'), mode } });
+    toast('✅ اتحفظ', 'success'); document.getElementById('ofd-prof')?.remove(); ofdLoadProfile();
+  }catch(e){ toast('❌ ' + e.message, 'error'); btn.disabled = false; }
+}
+function ofdSendOpen(){
+  const p = _ofd.prof;
+  if(!p?.ready){ toast('كمّل بياناتك الأول', 'warning'); return ofdProfileOpen(); }
+  const list = (_data?.withMe || []);
+  const groups = {};
+  for(const o of list){ const z = (o.assignedZone || o.area || 'بدون منطقة').trim(); (groups[z] = groups[z] || []).push(o); }
+  const row = o => { const sent = _ofd.st[o.id]?.sent_at || o.ofdSentAt;
+    return `<label style="display:flex;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--border)">
+      <input type="checkbox" class="ofd-cb" data-id="${_ofdEsc(o.id)}" data-z="${_ofdEsc((o.assignedZone || o.area || 'بدون منطقة').trim())}" onchange="ofdSelCount()" ${sent ? '' : ''}>
+      <span style="flex:1"><b style="font-family:Roboto">#${_ofdEsc(String(o.id).replace(/^SH-/, ''))}</b> ${_ofdEsc(o.name)} <span style="font-size:11.5px;color:var(--muted)">${codOf(o) ? codOf(o).toLocaleString('en-US') + ' ج' : '✅ مدفوع'}</span></span>
+      ${sent ? `<span style="font-size:11px;color:#34d399">✅ ${new Date(sent).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}</span>` : ''}</label>`; };
+  _ofdModal('ofd-send', '📲 ابعت «طلبك خرج للتوصيل»', list.length ? `
+    <label>الوصول المتوقع للرسايل دي</label><input id="ofd-s-eta" style="${_ofdInp}" value="${_ofdEsc(p.eta || '')}" placeholder="مثلاً: خلال ساعة">
+    ${Object.entries(groups).map(([z, os]) => `<div style="margin:8px 0;border:1px solid var(--border);border-radius:12px;padding:6px 10px">
+      <div style="display:flex;align-items:center;gap:8px;padding:4px 0"><b>📍 ${_ofdEsc(z)}</b> <span style="font-size:11px;color:var(--muted)">(${os.length})</span>
+        <button onclick="ofdSelZone(${_ofdEsc(JSON.stringify(z))})" style="margin-inline-start:auto;background:transparent;color:#60a5fa;border:1px solid rgba(96,165,250,.4);padding:4px 10px;border-radius:8px;font-family:inherit;font-size:12px">اختار المنطقة كلها</button></div>
+      ${os.map(row).join('')}</div>`).join('')}
+    <button id="ofd-s-btn" onclick="ofdSendGo(this)" disabled style="position:sticky;bottom:0;width:100%;background:#16a34a;color:#fff;border:none;padding:13px;border-radius:10px;font-weight:800;font-family:inherit;font-size:15px;opacity:.5">اختار طلبات</button>`
+    : '<div style="padding:20px;text-align:center;color:var(--muted)">مفيش طلبات معاك دلوقتي</div>');
+}
+function ofdSelZone(z){ document.querySelectorAll('#ofd-send .ofd-cb').forEach(c => { if(c.dataset.z === z) c.checked = true; }); ofdSelCount(); }
+function ofdSelCount(){
+  const n = document.querySelectorAll('#ofd-send .ofd-cb:checked').length, b = document.getElementById('ofd-s-btn'); if(!b) return;
+  b.disabled = !n; b.style.opacity = n ? '1' : '.5'; b.textContent = n ? `📲 ابعت لـ ${n} عميل` : 'اختار طلبات';
+}
+async function ofdSendGo(btn){
+  const ids = [...document.querySelectorAll('#ofd-send .ofd-cb:checked')].map(c => c.dataset.id);
+  const already = ids.filter(id => _ofd.st[id]?.sent_at || (_data?.withMe || []).find(o => String(o.id) === id)?.ofdSentAt);
+  let force = false;
+  if(already.length){ if(!confirm(`${already.length} منهم اتبعتلهم قبل كده. تبعتلهم تاني؟\n(إلغاء = ابعت للباقي بس)`)) { if(already.length === ids.length) return; } else force = true; }
+  btn.disabled = true; btn.textContent = '⏳ بيبعت…';
+  try{
+    const r = await api('/api/courier/ofd/send', { method:'POST', body:{ ids, eta:document.getElementById('ofd-s-eta')?.value || '', force } });
+    const bad = (r.results || []).filter(x => !x.ok && !x.already);
+    toast(`✅ اتبعت لـ ${r.sent} عميل` + (bad.length ? ` · ❌ ${bad.length} ماتبعتش: ${bad.map(x => '#' + String(x.id).replace(/^SH-/, '') + ' ' + x.error).join(' | ')}` : ''), bad.length ? 'warning' : 'success', bad.length ? 9000 : 4000);
+    document.getElementById('ofd-send')?.remove(); ofdPoll(); loadOrders();
+  }catch(e){ toast('❌ ' + e.message, 'error'); btn.disabled = false; ofdSelCount(); }
+}
+async function ofdPoll(){
+  if(!_ofd.timer) _ofd.timer = setInterval(() => { if(document.getElementById('page-orders')?.classList.contains('active')) ofdPoll(); }, 30000);
+  try{
+    const r = await api('/api/courier/ofd/status');
+    let ding = false;
+    for(const [id, s] of Object.entries(r.orders || {})){
+      const prev = _ofd.st[id];
+      if(prev && ((s.unread > (prev.unread || 0)) || (s.note_new && !prev.note_new))) ding = true;
+    }
+    _ofd.st = r.orders || {};
+    if(ding && typeof playBeep === 'function'){ playBeep(true); setTimeout(() => playBeep(true), 300); }
+    ofdDecorate();
+  }catch(_){}
+}
+function ofdDecorate(){
+  document.querySelectorAll('.ofd-line').forEach(x => x.remove());
+  for(const o of (_data?.withMe || [])){
+    const card = document.getElementById('card-' + o.id);
+    if(!card || !card.closest('#tab-with-me')) continue;
+    const s = _ofd.st[o.id] || {}; const sent = s.sent_at || o.ofdSentAt;
+    const note = s.note || o.ofdNote;
+    const el = document.createElement('div'); el.className = 'ofd-line';
+    el.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:12.5px';
+    el.innerHTML = (sent ? `<span style="color:#34d399">📲 اتبعت ${new Date(sent).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}</span>
+        <button onclick="event.stopPropagation();ofdChatOpen('${_ofdEsc(o.id)}')" style="background:${(s.unread || s.note_new) ? '#dc2626' : 'transparent'};color:${(s.unread || s.note_new) ? '#fff' : 'inherit'};border:1px solid var(--border);padding:4px 10px;border-radius:8px;font-family:inherit;font-size:12px">💬 الشات${s.unread ? ' 🔔 ' + s.unread : ''}${s.note_new ? ' 📝' : ''}</button>`
+      : (s.error ? `<span style="color:#fca5a5">❌ الرسالة ماتبعتتش: ${_ofdEsc(s.error)}</span>` : `<span style="color:var(--muted)">📲 لسه ماتبعتش «خرج للتوصيل»</span>`))
+      + (note ? `<div style="width:100%;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);color:#fbbf24;border-radius:8px;padding:6px 8px;white-space:pre-wrap">📝 تعليمات العميل: ${_ofdEsc(note)}</div>` : '');
+    const head = card.querySelector('.order-card-head');
+    if(head) head.after(el); else card.prepend(el);
+    el.style.padding = '0 12px';
+  }
+}
+async function ofdChatOpen(orderId){
+  _ofdModal('ofd-chat', `💬 شات طلب #${_ofdEsc(String(orderId).replace(/^SH-/, ''))} <span style="font-size:11px;font-weight:400;color:var(--muted)">(قراءة بس)</span>`, '<div style="padding:20px;text-align:center">⏳</div>');
+  let r; try{ r = await api('/api/courier/ofd/chat/' + encodeURIComponent(orderId)); }catch(e){ _ofdModal('ofd-chat', '💬 الشات', `<div style="padding:16px;color:#fca5a5">${_ofdEsc(e.message)}</div>`); return; }
+  const bubble = m => {
+    const out = m.dir === 'out';
+    const media = m.media ? (String(m.mime || '').startsWith('image/') ? `<img data-ofdmedia="${m.id}" style="max-width:100%;border-radius:8px;display:block;min-height:60px;background:rgba(255,255,255,.06)">`
+      : String(m.mime || '').startsWith('audio/') ? `<audio data-ofdmedia="${m.id}" controls style="width:220px"></audio>` : `<a data-ofdmedia="${m.id}" data-dl="1" style="color:#60a5fa">📎 ${_ofdEsc(m.filename || 'ملف')}</a>`) : '';
+    const body = m.body && !/^\((image|audio|video|document|sticker)\)$/.test(m.body) ? `<div style="white-space:pre-wrap">${_ofdEsc(m.body)}</div>` : '';
+    return `<div style="display:flex;justify-content:${out ? 'flex-start' : 'flex-end'};margin:6px 0"><div style="max-width:82%;background:${out ? '#14532d' : '#334155'};color:#fff;border-radius:12px;padding:8px 10px;font-size:13.5px">
+      ${media}${body}<div style="font-size:10.5px;opacity:.7;margin-top:3px;font-family:Roboto">${out ? _ofdEsc(m.by || 'كافيلاكس') + ' · ' : 'العميل · '}${new Date(m.ts).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}</div></div></div>`;
+  };
+  _ofdModal('ofd-chat', `💬 شات طلب #${_ofdEsc(String(orderId).replace(/^SH-/, ''))} <span style="font-size:11px;font-weight:400;color:var(--muted)">(قراءة بس)</span>`,
+    (r.note ? `<div style="background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);color:#fbbf24;border-radius:8px;padding:8px;margin-bottom:8px;white-space:pre-wrap">📝 تعليمات العميل: ${_ofdEsc(r.note)}</div>` : '')
+    + `<div>${(r.messages || []).map(bubble).join('') || '<div style="color:var(--muted);text-align:center;padding:16px">مفيش رسايل</div>'}</div>`);
+  document.querySelectorAll('#ofd-chat [data-ofdmedia]').forEach(async el => {
+    try{
+      const res = await fetch(API_URL.replace(/\/$/, '') + `/api/courier/ofd/chat/${encodeURIComponent(orderId)}/media/${el.dataset.ofdmedia}`, { headers:{ Authorization:'Bearer ' + TOKEN } });
+      if(!res.ok) throw 0;
+      const u = URL.createObjectURL(await res.blob());
+      if(el.dataset.dl){ el.href = u; el.target = '_blank'; } else { el.src = u; if(el.tagName === 'IMG') el.onclick = () => window.open(u, '_blank'); }
+    }catch(_){ el.outerHTML = '<span style="opacity:.7">(الملف مش متاح)</span>'; }
+  });
+  if(_ofd.st[orderId]){ _ofd.st[orderId].unread = 0; _ofd.st[orderId].note_new = false; ofdDecorate(); }
+}
 // ===== LOAD ORDERS =====
 async function loadOrders(){
   try{
@@ -15118,6 +15266,8 @@ async function loadOrders(){
     renderOrders('completed', r.completed);
     renderOrders('cancelled', cancelled);
     _updateSearchStats(); // 🆕 v12: تحدّث رسالة عدد النتائج
+    if(!_ofd.prof) ofdLoadProfile(); else ofdRenderBar();   // 🚚 v928
+    ofdDecorate(); ofdPoll();
   }catch(e){
     toast(e.message, 'error');
   }
@@ -15188,6 +15338,7 @@ function renderOrders(tabId, orders){
 
   html += displayOrders.map(o => renderOrderCard(o, tabId)).join('');
   container.innerHTML = html;
+  if(tabId === 'with-me' && typeof ofdDecorate === 'function') ofdDecorate();   // 🚚 v928
 }
 
 // 💳 v925: الدفع الجزئي — المندوب بيحصّل المتبقي بس (الإجمالي − اللي اتدفع مقدّماً).
