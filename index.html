@@ -751,6 +751,10 @@ a{color:inherit;text-decoration:none}
         <span class="tab-badge" id="badge-new">0</span>
         في المحل
       </div>
+      <div class="tab" data-tab="predicted" id="tab-btn-predicted" style="display:none">
+        <span class="tab-badge" id="badge-pred" style="background:#7c3aed">0</span>
+        🔮 متوقع ينزلك
+      </div>
       <div class="tab" data-tab="completed">
         <span class="tab-badge" id="badge-done">0</span>
         تم اليوم
@@ -798,6 +802,7 @@ a{color:inherit;text-decoration:none}
       <div id="tab-new-orders" class="tab-content" style="display:none">
         <div class="loading"><div class="spinner"></div></div>
       </div>
+      <div id="tab-predicted" class="tab-content" style="display:none"></div>
       <div id="tab-completed" class="tab-content" style="display:none">
         <div class="loading"><div class="spinner"></div></div>
       </div>
@@ -2673,6 +2678,7 @@ function onOrdersSearchInput(ev){
     renderOrders('cancelled', _data.cancelled || []);
     _updateSearchStats();
   }
+  predRender();
 }
 
 function clearOrdersSearch(){
@@ -15392,9 +15398,46 @@ async function loadOrders(){
     _updateSearchStats(); // 🆕 v12: تحدّث رسالة عدد النتائج
     if(!_ofd.prof){ ofdLoadProfile(); pushSilentRefresh(); } else ofdRenderBar();   // 🚚 v928 · 🔔 v247
     ofdDecorate(); ofdPoll();
+    predLoad();
   }catch(e){
     toast(e.message, 'error');
   }
+}
+// 🔮 v249: «متوقع ينزلك» — طلبات لسه متوزعتش وانت أنسب مندوب ليها بالمنطقة (للعرض بس)
+async function predLoad(){
+  try{
+    const r = await api('/api/courier/predicted');
+    const btn = $('tab-btn-predicted'); if(!btn) return;
+    btn.style.display = r.on ? '' : 'none';
+    _pred = r.orders || []; predRender();
+  }catch(e){ /* مش مهم لو فشل */ }
+}
+let _pred = [];
+function predRender(){
+  try{
+    const list = _pred;
+    $('badge-pred').textContent = list.length;
+    const box = $('tab-predicted');
+    const q = (typeof _ordersSearchQuery !== 'undefined' && _ordersSearchQuery) ? String(_ordersSearchQuery).toLowerCase() : '';
+    const shown = q ? list.filter(o => [o.id, o.name, o.phone, o.area, o.addr].join(' ').toLowerCase().includes(q)) : list;
+    box.innerHTML = `<div style="margin:10px 0 8px;padding:10px 12px;border-radius:12px;background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.3);font-size:12.5px;line-height:1.7">
+        🔮 <b>${list.length} طلب متوقع ينزلك</b><br><span style="color:var(--muted)">طلبات لسه متوزعتش، وانت أنسب مندوب ليها بالمنطقة. ده توقع بس — التوزيع النهائي من المحاسب.</span></div>`
+      + (shown.length ? shown.map(o => `<div class="order-card${o.riskHigh ? ' risk-high' : ''}" style="opacity:.95">
+          ${o.riskHigh ? '<div class="risk-bar">🚨 طلب High risk — اتصل بالعميل وأكد قبل ما تتحرك</div>' : ''}
+          <div class="order-card-head" style="cursor:default">
+            <div style="flex:1;min-width:0">
+              <div class="order-id">${escapeHtml(o.id)}</div>
+              <div class="order-name">${escapeHtml(o.name || '')}</div>
+              <div style="direction:ltr;text-align:right;font-family:monospace;font-size:13px;font-weight:700;margin:2px 0">${escapeHtml(o.phone || '')}</div>
+              <div class="order-area">📍 ${escapeHtml(o.area || '')}</div>
+              ${o.addr ? `<div class="order-addr-preview">${escapeHtml(o.addr)}</div>` : ''}
+            </div>
+            <div class="order-badges">
+              ${o.express ? '<span class="badge" style="background:rgba(239,68,68,.15);color:#ef4444">⚡ مستعجل</span>' : ''}
+              ${o.paid ? '<span class="badge" style="background:rgba(59,130,246,.15);color:#3b82f6">💳 مدفوع</span>' : `<span class="badge" style="background:rgba(16,185,129,.15);color:#10b981">💵 ${Number(o.due).toLocaleString('en-US')} ج</span>`}
+            </div>
+          </div></div>`).join('') : `<div style="text-align:center;color:var(--muted);padding:30px 10px">${q ? 'مفيش نتايج' : 'مفيش طلبات متوقعة دلوقتي 👌'}</div>`);
+  }catch(e){ /* مش مهم لو فشل */ }
 }
 
 function renderOrders(tabId, orders){
