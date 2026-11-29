@@ -18,7 +18,7 @@
 //  على طول، والكاش بيشتغل وقت قطع النت بس. باقي الملفات cache-first
 //  مع تحديث في الخلفية. يعني مش هتحتاج تزوّد رقم نسخة مع كل رفعة.
 // ═══════════════════════════════════════════════════════════════════
-const CACHE = 'cafelax-stars-v246';
+const CACHE = 'cafelax-stars-v247';
 
 // ⚠️ كل المسارات نسبية: الصفحة متستضافة تحت /stars/ على GitHub Pages،
 //    والمسار المطلق '/...' بيروح على الروت ويرجع 404 — وده اللي كان
@@ -103,5 +103,28 @@ self.addEventListener('fetch', event => {
       return res;
     }).catch(() => cached);
     return cached || fetching;
+  })());
+});
+
+// ═══ 🔔 v247: إشعارات المندوب ═══
+self.addEventListener('push', event => {
+  let d = {};
+  try{ d = event.data ? event.data.json() : {}; }catch(e){ d = { title:'Stars', body: event.data ? event.data.text() : '' }; }
+  const icon = './icons/icon-192x192.png', badge = './icons/icon-96x96.png';
+  event.waitUntil(self.registration.showNotification(d.title || 'Stars', {
+    body: d.body || '', tag: d.tag || 'stars', renotify: true, silent: !!d.silent,
+    icon, badge, dir: 'rtl', lang: 'ar', vibrate: d.silent ? [] : [200, 100, 200],
+    data: { url: d.url || './' }
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || './', self.registration.scope).href;
+  const ofd = new URL(url).searchParams.get('ofd');
+  event.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type:'window', includeUncontrolled:true });
+    const c = list.find(w => w.url.startsWith(self.registration.scope));
+    if(c){ await c.focus(); if(ofd) c.postMessage({ type:'push-open', ofd }); return; }
+    await self.clients.openWindow(url);
   })());
 });

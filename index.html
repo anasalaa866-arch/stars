@@ -15170,10 +15170,11 @@ function ofdRenderBar(){
   if(!bar){ bar = document.createElement('div'); bar.id = 'ofd-bar'; fb.parentNode.insertBefore(bar, fb); }
   const p = _ofd.prof;
   if(!p || !p.on){ bar.innerHTML = ''; return; }
-  const modeTxt = p.mode === 'sheet' ? '🧾 مع ورقة التوصيل' : '👆 أنا بحدد';
+  const modeTxt = p.mode === 'sheet' ? '🧾 مع ورقة التوصيل' : p.express_sheet ? '👆 أنا بحدد + ⚡ المستعجل مع الورقة' : '👆 أنا بحدد';
   bar.innerHTML = `<div style="display:flex;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap">
     <button onclick="ofdSendOpen()" style="background:#16a34a;color:#fff;border:none;padding:8px 12px;border-radius:10px;font-weight:800;font-family:inherit;font-size:13px">📲 ابعت «خرج للتوصيل»</button>
     <button onclick="ofdProfileOpen()" style="background:transparent;color:inherit;border:1px solid var(--border);padding:8px 10px;border-radius:10px;font-family:inherit;font-size:12.5px">${p.ready ? '⚙️ بياناتي' : '⚠️ كمّل بياناتك'}</button>
+    <button onclick="pushOpen()" style="background:transparent;color:inherit;border:1px solid var(--border);padding:8px 10px;border-radius:10px;font-family:inherit;font-size:12.5px">🔔 الإشعارات</button>
     <span style="font-size:11.5px;color:var(--muted)">الإرسال: <b>${modeTxt}</b></span></div>`;
 }
 function ofdProfileOpen(){
@@ -15188,8 +15189,9 @@ function ofdProfileOpen(){
     <label>الوصول المتوقع (افتراضي)</label><input id="ofd-p-eta" style="${_ofdInp}" placeholder="من 10ص إلى 8م" value="${_ofdEsc(p.eta)}">
     <label>إمتى الرسايل تتبعت؟</label>
     <div style="display:flex;flex-direction:column;gap:6px;margin:4px 0 12px">
-      <label style="display:flex;gap:8px;align-items:flex-start;padding:10px;border:1.5px solid var(--border);border-radius:10px"><input type="radio" name="ofd-mode" value="sheet" ${p.mode === 'sheet' ? 'checked' : ''}> <span><b>🧾 مع ورقة التوصيل</b><br><span style="font-size:12px;color:var(--muted)">أول ما تستلم الطلبات، الرسايل تروح لكلهم مرة واحدة</span></span></label>
-      <label style="display:flex;gap:8px;align-items:flex-start;padding:10px;border:1.5px solid var(--border);border-radius:10px"><input type="radio" name="ofd-mode" value="manual" ${p.mode !== 'sheet' ? 'checked' : ''}> <span><b>👆 أنا هحدد</b><br><span style="font-size:12px;color:var(--muted)">تختار طلب أو كذا طلب أو منطقة كاملة وتبعت وقت ما تحب</span></span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;padding:10px;border:1.5px solid var(--border);border-radius:10px"><input type="radio" name="ofd-mode" value="sheet" ${p.mode === 'sheet' ? 'checked' : ''} onchange="document.getElementById('ofd-p-exp-row').style.display='none'"> <span><b>🧾 مع ورقة التوصيل</b><br><span style="font-size:12px;color:var(--muted)">أول ما تستلم الطلبات، الرسايل تروح لكلهم مرة واحدة</span></span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;padding:10px;border:1.5px solid var(--border);border-radius:10px"><input type="radio" name="ofd-mode" value="manual" ${p.mode !== 'sheet' ? 'checked' : ''} onchange="document.getElementById('ofd-p-exp-row').style.display='flex'"> <span><b>👆 أنا هحدد</b><br><span style="font-size:12px;color:var(--muted)">تختار طلب أو كذا طلب أو منطقة كاملة وتبعت وقت ما تحب</span></span></label>
+      <label id="ofd-p-exp-row" style="display:${p.mode === 'sheet' ? 'none' : 'flex'};gap:8px;align-items:flex-start;padding:8px 10px;margin-right:22px;border:1px dashed var(--border);border-radius:10px"><input type="checkbox" id="ofd-p-exp" ${p.express_sheet ? 'checked' : ''}> <span><b>⚡ المستعجل (Same Day) مع ورقة التوصيل</b><br><span style="font-size:12px;color:var(--muted)">الطلبات المستعجلة بس بتتبعت لوحدها أول ما تستلم، والباقي انت بتحدده</span></span></label>
     </div>
     <button onclick="ofdProfileSave(this)" style="width:100%;background:var(--accent,#3b82f6);color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-family:inherit;font-size:15px">💾 حفظ</button>
     <div style="font-size:11px;color:var(--muted);margin-top:10px">القوالب: كاش ${tplSt(p.tpl?.cod)} · مدفوع ${tplSt(p.tpl?.paid)}</div>`);
@@ -15199,10 +15201,71 @@ async function ofdProfileSave(btn){
   const mode = document.querySelector('input[name=ofd-mode]:checked')?.value || 'manual';
   btn.disabled = true;
   try{
-    await api('/api/courier/ofd/profile', { method:'POST', body:{ name:v('ofd-p-name'), phone:v('ofd-p-phone'), ipn:v('ofd-p-ipn'), eta:v('ofd-p-eta'), mode } });
+    await api('/api/courier/ofd/profile', { method:'POST', body:{ name:v('ofd-p-name'), phone:v('ofd-p-phone'), ipn:v('ofd-p-ipn'), eta:v('ofd-p-eta'), mode, express_sheet:!!document.getElementById('ofd-p-exp')?.checked } });
     toast('✅ اتحفظ', 'success'); document.getElementById('ofd-prof')?.remove(); ofdLoadProfile();
   }catch(e){ toast('❌ ' + e.message, 'error'); btn.disabled = false; }
 }
+// ═══ 🔔 v247: إشعارات المندوب (Web Push) ═══
+const _push = { info:null };
+function _pushB64(b){ const p = '='.repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); }
+function _pushSupported(){ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+async function _pushSub(){ const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
+async function pushEnable(btn){
+  if(!_pushSupported()){ toast('الموبايل ده مش بيدعم الإشعارات — افتح Stars من Chrome', 'error'); return; }
+  if(btn) btn.disabled = true;
+  try{
+    const perm = await Notification.requestPermission();
+    if(perm !== 'granted'){ toast(perm === 'denied' ? '🚫 الإشعارات مقفولة — افتحها من إعدادات الموبايل ← Chrome ← الإشعارات' : 'لازم تدوس «سماح»', 'warning'); if(btn) btn.disabled = false; return; }
+    if(!_push.info) _push.info = await api('/api/courier/push');
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:_pushB64(_push.info.key) });
+    await api('/api/courier/push/subscribe', { method:'POST', body:{ sub:sub.toJSON() } });
+    toast('✅ الإشعارات اتفعّلت', 'success'); pushOpen();
+  }catch(e){ toast('❌ ' + e.message, 'error'); if(btn) btn.disabled = false; }
+}
+async function pushDisable(){
+  try{ const sub = await _pushSub(); if(sub){ await api('/api/courier/push/unsubscribe', { method:'POST', body:{ endpoint:sub.endpoint } }).catch(() => {}); await sub.unsubscribe(); }
+    toast('اتقفلت على الموبايل ده'); pushOpen(); }catch(e){ toast('❌ ' + e.message, 'error'); }
+}
+async function pushPref(k, v){
+  try{ const r = await api('/api/courier/push/prefs', { method:'POST', body:{ [k]:v } }); if(_push.info) _push.info.prefs = r.prefs; }
+  catch(e){ toast('❌ ' + e.message, 'error'); pushOpen(); }
+}
+async function pushTest(btn){ btn.disabled = true; try{ await api('/api/courier/push/test', { method:'POST', body:{} }); toast('📨 اتبعت — بص على الإشعارات', 'success'); }catch(e){ toast('❌ ' + e.message, 'error'); } btn.disabled = false; }
+async function pushOpen(){
+  try{ _push.info = await api('/api/courier/push'); }catch(e){ toast('❌ ' + e.message, 'error'); return; }
+  const I = _push.info, P = I.prefs || {};
+  const sup = _pushSupported(), perm = sup ? Notification.permission : 'unsupported';
+  let sub = null; try{ sub = sup ? await _pushSub() : null; }catch(_){}
+  const on = perm === 'granted' && !!sub;
+  const grp = { 'الشات مع العميل':['chat','note','proof'], 'الطلبات':['assign','paid','changed','ofd_remind'], 'عام':['admin'] };
+  const sw = (k, v, extra) => `<label style="display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--border)"><span style="flex:1;font-size:14px">${extra || _ofdEsc(I.kinds[k] || k)}</span><input type="checkbox" style="width:20px;height:20px" ${v ? 'checked' : ''} onchange="pushPref('${k}', this.checked)"></label>`;
+  _ofdModal('push-m', '🔔 إشعاراتي', `
+    ${!I.on ? '<div style="background:#fef3c7;border-radius:10px;padding:8px 10px;font-size:12.5px;margin-bottom:8px">⏸️ الإشعارات مقفولة من الإدارة دلوقتي</div>' : ''}
+    <div style="display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:${on ? 'rgba(22,163,74,.1)' : 'rgba(234,88,12,.1)'};margin-bottom:8px">
+      <span style="flex:1;font-size:13px">${on ? '✅ مفعّلة على الموبايل ده' : perm === 'denied' ? '🚫 مقفولة من إعدادات الموبايل — افتحها من Chrome ← الإشعارات' : perm === 'unsupported' ? '⚠️ الموبايل/المتصفح ده مش بيدعم الإشعارات' : '🔕 مش مفعّلة على الموبايل ده'}</span>
+      ${on ? `<button onclick="pushDisable()" style="background:transparent;border:1px solid var(--border);color:inherit;padding:6px 10px;border-radius:8px;font-family:inherit">إيقاف</button>`
+           : sup && perm !== 'denied' ? `<button onclick="pushEnable(this)" style="background:#16a34a;color:#fff;border:none;padding:8px 12px;border-radius:8px;font-weight:800;font-family:inherit">فعّل</button>` : ''}
+    </div>
+    ${Object.entries(grp).map(([g, ks]) => `<div style="font-size:12px;color:var(--muted);margin:10px 0 2px">${g}</div>` + ks.map(k => sw(k, P[k])).join('')).join('')}
+    <div style="font-size:12px;color:var(--muted);margin:10px 0 2px">ساعات الهدوء (الإشعار بيوصل من غير صوت)</div>
+    ${sw('quiet', P.quiet, '🌙 شغّل ساعات الهدوء')}
+    <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><span style="font-size:13px">من-لحد:</span><input id="push-qh" style="${_ofdInp};margin:0;width:90px;direction:ltr;text-align:center" value="${_ofdEsc(P.quiet_hours || '23-9')}"><button onclick="pushPref('quiet_hours', document.getElementById('push-qh').value)" style="background:transparent;border:1px solid var(--border);color:inherit;padding:8px 10px;border-radius:8px;font-family:inherit">حفظ</button></div>
+    <button onclick="pushTest(this)" style="width:100%;margin-top:14px;background:var(--accent,#3b82f6);color:#fff;border:none;padding:12px;border-radius:10px;font-weight:800;font-family:inherit;font-size:15px">📨 جرّب إشعار</button>
+    <div style="font-size:11px;color:var(--muted);margin-top:8px">الاختيارات دي على حسابك. الإشعار بيوصل على أي موبايل فعّلت عليه. لو دوست على الإشعار، الشات أو الطلب بيفتح على طول.</div>`);
+}
+// بعد الدخول: لو كان مفعّل قبل كده نجدد الاشتراك بهدوء
+async function pushSilentRefresh(){
+  try{ if(!_pushSupported() || Notification.permission !== 'granted') return;
+    const sub = await _pushSub(); if(!sub) return;
+    await api('/api/courier/push/subscribe', { method:'POST', body:{ sub:sub.toJSON() } });
+  }catch(_){}
+}
+// الإشعار اتداس ← افتح الشات
+function pushOpenTarget(id){ if(!id) return; let n = 0; const t = setInterval(() => { n++; if(typeof ofdChatOpen === 'function' && (_data?.withMe || []).length){ clearInterval(t); ofdChatOpen(id); } else if(n > 40) clearInterval(t); }, 500); }
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { if(ev.data?.type === 'push-open' && ev.data.ofd) pushOpenTarget(ev.data.ofd); });
+try{ const _q = new URLSearchParams(location.search).get('ofd'); if(_q){ history.replaceState(null, '', location.pathname); pushOpenTarget(_q); } }catch(_){}
 function ofdSendOpen(){
   const p = _ofd.prof;
   if(!p?.ready){ toast('كمّل بياناتك الأول', 'warning'); return ofdProfileOpen(); }
@@ -15325,7 +15388,7 @@ async function loadOrders(){
     renderOrders('completed', r.completed);
     renderOrders('cancelled', cancelled);
     _updateSearchStats(); // 🆕 v12: تحدّث رسالة عدد النتائج
-    if(!_ofd.prof) ofdLoadProfile(); else ofdRenderBar();   // 🚚 v928
+    if(!_ofd.prof){ ofdLoadProfile(); pushSilentRefresh(); } else ofdRenderBar();   // 🚚 v928 · 🔔 v247
     ofdDecorate(); ofdPoll();
   }catch(e){
     toast(e.message, 'error');
