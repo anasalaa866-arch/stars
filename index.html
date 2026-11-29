@@ -15288,16 +15288,17 @@ function ofdSendOpen(){
   const groups = {};
   for(const o of list){ const z = (o.assignedZone || o.area || 'بدون منطقة').trim(); (groups[z] = groups[z] || []).push(o); }
   const row = o => { const sent = _ofd.st[o.id]?.sent_at || o.ofdSentAt;
-    return `<label class="ofd-row" style="display:flex;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--border)">
+    return `<label class="ofd-row${sent ? ' ofd-sent' : ''}" style="${sent ? 'display:none;' : 'display:flex;'}gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--border)">
       <input type="checkbox" class="ofd-cb" data-id="${_ofdEsc(o.id)}" data-z="${_ofdEsc((o.assignedZone || o.area || 'بدون منطقة').trim())}" onchange="ofdSelCount()" ${sent ? '' : ''}>
       <span style="flex:1"><b style="font-family:Roboto">#${_ofdEsc(String(o.id).replace(/^SH-/, ''))}</b> ${_ofdEsc(o.name)} <span style="font-size:11.5px;color:var(--muted)">${codOf(o) ? codOf(o).toLocaleString('en-US') + ' ج' : '✅ مدفوع'}</span></span>
       ${sent ? `<span style="font-size:11px;color:#34d399">✅ ${new Date(sent).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}</span>` : ''}</label>`; };
   _ofdModal('ofd-send', '📲 ابعت «طلبك خرج للتوصيل»', list.length ? `
     <label>الوصول المتوقع للرسايل دي</label><input id="ofd-s-eta" style="${_ofdInp}" value="${_ofdEsc(p.eta || '')}" placeholder="مثلاً: خلال ساعة">
-    ${Object.entries(groups).map(([z, os]) => `<div class="ofd-grp" style="margin:8px 0;border:1px solid var(--border);border-radius:12px;padding:6px 10px">
-      <div style="display:flex;align-items:center;gap:8px;padding:4px 0"><b>📍 ${_ofdEsc(z)}</b> <span style="font-size:11px;color:var(--muted)">(${os.length})</span>
+    ${Object.entries(groups).map(([z, os]) => { const un = os.filter(o => !(_ofd.st[o.id]?.sent_at || o.ofdSentAt)).length; return `<div class="ofd-grp" data-un="${un}" style="margin:8px 0;border:1px solid var(--border);border-radius:12px;padding:6px 10px;${un ? '' : 'display:none'}">
+      <div style="display:flex;align-items:center;gap:8px;padding:4px 0"><b>📍 ${_ofdEsc(z)}</b> <span style="font-size:11px;color:var(--muted)">(${un}${un < os.length ? ' · ✅ ' + (os.length - un) + ' اتبعتلهم' : ''})</span>
         <button onclick="ofdSelZone(${_ofdEsc(JSON.stringify(z))})" style="margin-inline-start:auto;background:transparent;color:#60a5fa;border:1px solid rgba(96,165,250,.4);padding:4px 10px;border-radius:8px;font-family:inherit;font-size:12px">اختار المنطقة كلها</button></div>
-      ${os.map(row).join('')}</div>`).join('')}
+      ${os.map(row).join('')}</div>`; }).join('')}
+    ${(() => { const n = list.filter(o => _ofd.st[o.id]?.sent_at || o.ofdSentAt).length; return n ? `<div style="text-align:center;margin:6px 0"><button id="ofd-s-sent" onclick="ofdShowSent()" style="background:transparent;color:var(--muted);border:1px dashed var(--border);padding:6px 12px;border-radius:8px;font-family:inherit;font-size:12px">✅ ${n} اتبعتلهم قبل كده — اعرضهم</button></div>` : ''; })()}
     <div style="position:sticky;bottom:0;display:flex;gap:8px;background:var(--card);padding-top:6px">
     <button id="ofd-s-only" onclick="ofdOnlySel()" style="flex:none;background:transparent;color:var(--text);border:1.5px solid var(--border);padding:12px 12px;border-radius:10px;font-weight:700;font-family:inherit;font-size:13.5px">👁 اللي اخترته</button>
     <button id="ofd-s-btn" onclick="ofdSendGo(this)" disabled style="flex:1;width:100%;background:#16a34a;color:#fff;border:none;padding:13px;border-radius:10px;font-weight:800;font-family:inherit;font-size:15px;opacity:.5">اختار طلبات</button></div>`
@@ -15307,11 +15308,21 @@ function ofdSendOpen(){
 function ofdOnlySel(force){
   const m = document.getElementById('ofd-send'); if(!m) return;
   const on = force != null ? force : !m.classList.contains('only-sel'); m.classList.toggle('only-sel', on);
-  m.querySelectorAll('.ofd-row').forEach(r => { r.style.display = on && !r.querySelector('.ofd-cb')?.checked ? 'none' : ''; });
-  m.querySelectorAll('.ofd-grp').forEach(g => { g.style.display = on && ![...g.querySelectorAll('.ofd-cb')].some(c => c.checked) ? 'none' : ''; });
+  const showSent = m.classList.contains('show-sent');
+  m.querySelectorAll('.ofd-row').forEach(r => { const hid = r.classList.contains('ofd-sent') && !showSent; r.style.display = hid || (on && !r.querySelector('.ofd-cb')?.checked) ? 'none' : 'flex'; });
+  m.querySelectorAll('.ofd-grp').forEach(g => { const vis = [...g.querySelectorAll('.ofd-row')].some(r => r.style.display !== 'none'); g.style.display = vis ? '' : 'none'; });
   const b = document.getElementById('ofd-s-only'); if(b){ b.textContent = on ? '☰ الكل' : '👁 اللي اخترته'; b.style.borderColor = on ? '#16a34a' : ''; b.style.color = on ? '#16a34a' : ''; }
 }
-function ofdSelZone(z){ document.querySelectorAll('#ofd-send .ofd-cb').forEach(c => { if(c.dataset.z === z) c.checked = true; }); ofdSelCount(); }
+function ofdSelZone(z){ document.querySelectorAll('#ofd-send .ofd-cb').forEach(c => { const r = c.closest('.ofd-row'); if(c.dataset.z === z && r && r.style.display !== 'none') c.checked = true; }); ofdSelCount(); }
+function ofdShowSent(){
+  const m = document.getElementById('ofd-send'); if(!m) return;
+  const on = !m.classList.contains('show-sent'); m.classList.toggle('show-sent', on);
+  m.querySelectorAll('.ofd-sent').forEach(r => { r.style.display = on ? 'flex' : 'none'; if(!on){ const c = r.querySelector('.ofd-cb'); if(c) c.checked = false; } });
+  m.querySelectorAll('.ofd-grp').forEach(g => { g.style.display = on || Number(g.dataset.un) ? '' : 'none'; });
+  const b = document.getElementById('ofd-s-sent'); if(b) b.textContent = on ? '🙈 اخفي اللي اتبعتلهم' : b.textContent.replace('🙈 اخفي اللي اتبعتلهم', '✅ اعرض اللي اتبعتلهم');
+  if(m.classList.contains('only-sel')) ofdOnlySel(true);
+  ofdSelCount();
+}
 function ofdSelCount(){
   const n = document.querySelectorAll('#ofd-send .ofd-cb:checked').length, b = document.getElementById('ofd-s-btn'); if(!b) return;
   b.disabled = !n; b.style.opacity = n ? '1' : '.5'; b.textContent = n ? `📲 ابعت لـ ${n} عميل` : 'اختار طلبات';
