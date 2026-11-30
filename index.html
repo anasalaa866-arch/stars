@@ -2612,7 +2612,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v931';
+const STARS_BUILD = 'v932';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10719,6 +10719,24 @@ async function spCancel(id, btn){
   toast('✅ الطلب اتلغى والستوك رجع الفرع', 'success', 5000);
   pickupRefresh(); spPoll();
 }
+
+// 🏪 v932: تحويل InstaPay لحساب الفرع — الكاشير يشوف الصورة ويأكد إن الفلوس وصلت
+async function bpImage(id){
+  _ofdModal('bp-img', '🖼️ صورة التحويل', '<div style="padding:20px;text-align:center">⏳</div>');
+  try{
+    const res = await fetch(API_URL.replace(/\/$/, '') + `/api/cashier/bp/${encodeURIComponent(id)}/image`, { headers:{ Authorization:'Bearer ' + TOKEN } });
+    if(!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'مش متاحة');
+    const u = URL.createObjectURL(await res.blob());
+    _ofdModal('bp-img', '🖼️ صورة التحويل — #' + String(id).replace(/^SH-/, ''), `<img src="${u}" style="max-width:100%;border-radius:10px;display:block;margin:auto">`);
+  }catch(e){ _ofdModal('bp-img', '🖼️ صورة التحويل', `<div style="padding:16px;color:#fca5a5">${escapeHtml(e.message)}</div>`); }
+}
+async function bpVerify(id, btn){
+  if(!confirm(`اتأكدت إن تحويل طلب #${String(id).replace(/^SH-/, '')} وصل حساب الفرع؟\nوقت التسليم الدفع هيتسجّل InstaPay ويدخل تصفيتك.`)) return;
+  if(btn){ btn.disabled = true; btn.textContent = '⏳'; }
+  const r = await apiFetch(`/api/cashier/bp/${encodeURIComponent(id)}/verify`, 'POST', {});
+  if(!r || r.error){ toast('❌ ' + (r?.error || 'مفيش رد'), 'error'); if(btn){ btn.disabled = false; btn.textContent = '✔️ الفلوس وصلت'; } return; }
+  toast('✅ تمام — اتسجّل إن الفلوس وصلت', 'success'); pickupRefresh();
+}
 async function spAck(orderId){ await apiFetch(`/api/cashier/sp/${encodeURIComponent(orderId)}/coming-ack`, 'POST', {}); spPoll(); }
 async function spNotify(orderId, btn){
   if(!confirm(`تبعت للعميل إن طلب #${orderId} جاهز؟ (بتتبعت مرة واحدة بس)`)) return;
@@ -10893,6 +10911,11 @@ function pickupRender(){
         <div style="font-size:11px;color:var(--muted)">${date}${itemsCount ? ' · ' + itemsCount + ' منتج' : ''}</div>
         <div style="font-weight:800;font-size:16px;color:var(--gold);font-family:Roboto,sans-serif">${(parseFloat(o.total) || 0).toLocaleString()} ج</div>
       </div>
+      ${o.bp_level ? `<div style="margin-top:10px;border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:700;background:${o.bp_verified_at ? '#dcfce7' : o.bp_level === 'green' ? '#ecfdf5' : o.bp_level === 'yellow' ? '#fef9c3' : '#fee2e2'};color:#111;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span style="flex:1">${o.bp_verified_at ? '✅ مدفوع InstaPay للفرع — اتأكد' + (o.bp_verified_by ? ' (' + escapeHtml(o.bp_verified_by) + ')' : '') : `📱 العميل حوّل InstaPay للفرع — ${o.bp_level === 'green' ? '🟢 الصورة مطابقة' : o.bp_level === 'yellow' ? '🟡 محتاجة مراجعة' : '🔴 فيها مشكلة'}`}</span>
+          <button onclick="event.stopPropagation();bpImage(${JSON.stringify(String(o.id)).replace(/"/g,'&quot;')})" style="padding:5px 10px;background:#fff;border:1px solid #ccc;border-radius:7px;font-family:Cairo;font-size:12px">🖼️ الصورة</button>
+          ${o.bp_verified_at ? '' : `<button onclick="event.stopPropagation();bpVerify(${JSON.stringify(String(o.id)).replace(/"/g,'&quot;')}, this)" style="padding:5px 10px;background:#16a34a;color:#fff;border:none;border-radius:7px;font-family:Cairo;font-size:12px;font-weight:800">✔️ الفلوس وصلت</button>`}
+        </div>` : ''}
       ${o.sp_routed && !o.sp_confirmed && !o.sp_prepared_at ? `<div style="margin-top:10px;background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:800">⚠️ العميل لسه ماأكدش الاستلام — كلّمه الأول قبل ما تحضّر</div>` : ''}
       ${o.sp_routed ? `<div style="display:flex;gap:6px;margin-top:10px">
           <button onclick="event.stopPropagation();spPrintId(${JSON.stringify(String(o.id)).replace(/"/g,'&quot;')})" style="padding:8px 12px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif;font-weight:700;font-size:12.5px">🖨️ طباعة</button>
@@ -10997,6 +11020,8 @@ function pickupOpenDeliverModal(orderId){
   $('pickup-payment-section').style.display = isPaid ? 'none' : 'block';
   $('pickup-notes-input').value = '';
   if(typeof pickupResetSplit === 'function') pickupResetSplit(); // 🆕 v106: صفّر الدفع المقسّم + اضبط الهدف
+  // 🏪 v932: اتحوّل InstaPay للفرع واتأكد ← الدفع يتسجّل InstaPay لوحده (ويدخل التصفية)
+  if(!isPaid && order.bp_verified_at && typeof pickupFillRemaining === 'function'){ pickupFillRemaining('instapay'); const r = $('pickup-ref-instapay'); if(r && !r.value) r.value = 'تحويل الفرع'; }
   
   // Reset payment buttons
   document.querySelectorAll('.pickup-pm-btn').forEach(b => {
