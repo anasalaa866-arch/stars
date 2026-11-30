@@ -2616,7 +2616,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v936';
+const STARS_BUILD = 'v937';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10355,12 +10355,21 @@ async function _uprRenderReceiptCanvas(data){
   center(data.dateStr || new Date().toLocaleString('en-GB', { timeZone: 'Africa/Cairo', day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false }), 18, 600);
   if(data.shopifyOrderName) center('Shopify: ' + data.shopifyOrderName, 18, 700);
   y += Math.round(4 * S); line(false, 2);
+  // 🛍️ v937: ورقة تحضير استلام من الفرع — نفس الريسيت + بلوك فوق
+  if(data.prep){
+    const top = y; y += Math.round(10 * S);
+    c.direction = 'rtl'; center('ورقة تحضير — استلام من الفرع', 28, 900, 2); c.direction = 'ltr';
+    center('#' + data.prep.no, 72, 900, 2);
+    c.direction = 'rtl'; center(data.paidOnline ? 'مدفوع أونلاين ✓' : 'الدفع في الفرع', 24, 800); c.direction = 'ltr';
+    y += Math.round(6 * S);
+    c.lineWidth = Math.max(3, Math.round(4 * S)); c.strokeRect(M, top, W - 2 * M, y - top); y += Math.round(14 * S);
+  }
 
   // ── بيانات البيع ──
-  row('Sale No.', data.saleNumber || '', 21, 800);
+  if(data.prep) row('Order No.', '#' + data.prep.no, 21, 800); else row('Sale No.', data.saleNumber || '', 21, 800);
   // 👤 v236: الصورة بتطبع عربي، فاسم الكاشير بيطلع زي ما هو
   const cashier = data.cashierName || String(window.cachedCourierName || '').trim() || (typeof _uprCashierEn === 'function' && _uprCashierEn()) || '';
-  if(cashier) row('Cashier', cashier, 21, 700);
+  if(cashier) row(data.prep ? 'Printed by' : 'Cashier', cashier, 21, 700);
   let cust = data.customer?.name || data.customerName; const phone = data.customer?.phone || data.customerPhone;
   if(cust && /^\s*(عميل\s*عام|walk[\s-]*in|guest|عميل)\s*$/i.test(cust)) cust = '';   // عميل عام مابيتطبعش
   if(cust) row('Customer', cust, 21, 700);
@@ -10375,6 +10384,7 @@ async function _uprRenderReceiptCanvas(data){
     for(const ln of wrap(title, W - 2 * M, 21, 800)){ c.direction = ar ? 'rtl' : 'ltr'; text(ln, ar ? W - M : M, 21, 800, ar ? 'right' : 'left'); c.direction = 'ltr'; y += Math.round(21 * S * 1.35); }
     const q = parseFloat(it.qty || 0), u = parseFloat(it.unitPrice || 0);
     row(`${q} × ${u.toFixed(0)}`, `EGP ${(q * u).toFixed(0)}`, 20, 600);
+    for(const bc of (it.barcodes || [])){ c.lineWidth = 2; c.strokeRect(M, y + 2, Math.round(18 * S), Math.round(18 * S)); text(bc, M + Math.round(26 * S), 19, 700, 'left'); y += Math.round(19 * S * 1.4); }   // 🛍️ v937
     y += Math.round(4 * S);
   }
   line(false, 2);
@@ -10383,6 +10393,7 @@ async function _uprRenderReceiptCanvas(data){
   row('Subtotal', 'EGP ' + (+data.subtotal || 0).toFixed(0), 21, 700);
   const disc = +(data.discount || 0);
   if(disc > 0) row('Discount' + (data.promo?.code || data.promoCode ? ` (${data.promo?.code || data.promoCode})` : ''), '−EGP ' + disc.toFixed(0), 21, 700);
+  if(+data.shipping > 0) row('Shipping', 'EGP ' + (+data.shipping).toFixed(0), 21, 700);
   y += Math.round(4 * S);
   const th = Math.round(58 * S);
   c.fillRect(M, y, W - 2 * M, th); c.fillStyle = '#fff';
@@ -10390,7 +10401,7 @@ async function _uprRenderReceiptCanvas(data){
   c.fillStyle = '#000'; y = y0 + th + Math.round(12 * S);
 
   // ── الدفع ──
-  const names = { cash:'Cash', visa:'Visa', card:'Card', instapay:'InstaPay', wallet:'Wallet', talabat_deferred:'Talabat (Deferred)', transfer:'Transfer', bank_transfer:'Bank Transfer' };
+  const names = { online:'Paid online', branch:'Pay at branch', cash:'Cash', visa:'Visa', card:'Card', instapay:'InstaPay', wallet:'Wallet', talabat_deferred:'Talabat (Deferred)', transfer:'Transfer', bank_transfer:'Bank Transfer' };
   const pays = data.payments || (data.method ? [{ method: data.method, amount: data.total }] : []);
   for(const p of pays){
     row(pays.length > 1 ? (names[p.method] || p.method) : 'Payment', pays.length > 1 ? 'EGP ' + parseFloat(p.amount).toFixed(0) : (names[p.method] || p.method), 21, 800);
@@ -10401,6 +10412,11 @@ async function _uprRenderReceiptCanvas(data){
   }
   y += Math.round(8 * S);
   talBlock();
+  if(data.prep){
+    if(!data.paidOnline){ c.direction = 'rtl'; row('EGP ' + (+data.total || 0).toFixed(0), 'المطلوب من العميل', 28, 900); c.direction = 'ltr'; }
+    row('Pieces', String(data.prep.pieces), 21, 800);
+    y += Math.round(16 * S); row('Prepared by: ____________', '', 22, 800); y += Math.round(6 * S);
+  }
   line(false, 2);
 
   // ── الفوتر ──
@@ -10723,11 +10739,22 @@ function spPrintId(id){
     <div style="margin-top:14px;font-size:11px">حضّره: ______________</div></div>`;
   // 🖨️ v934: نفس مسار طباعة الريسيت — صورة على الطابعة الحرارية، والمتصفح احتياطي بس
   if(typeof _uprActiveDriver !== 'undefined' && _uprActiveDriver !== 'browser' && typeof uprIsConnected === 'function' && uprIsConnected()){
-    _spPrepCanvas(o).then(cv => uprWrite(_uprCanvasToRaster(cv))).then(() => toast('🖨️ اتطبعت ورقة التحضير', 'success'))
+    _spSlipData(o).then(d => _uprRenderReceiptCanvas(d)).then(cv => uprWrite(_uprCanvasToRaster(cv))).then(() => toast('🖨️ اتطبعت ورقة التحضير', 'success'))
       .catch(err => { console.warn('prep raster print failed:', err); toast('⚠️ ' + err.message + ' — هنطبع من المتصفح', 'warning'); uprPrintBrowser(html); });
     return;
   }
   if(typeof uprPrintBrowser === 'function') uprPrintBrowser(html); else { const w = window.open(''); w.document.write(html); w.print(); }
+}
+// 🛍️ v937: نفس ريسيت الكاشير بالظبط (لوجو، أصناف بالسعر، الفوتر والـ QR) + رقم الطلب وكل الباركودات واسم اللي طبع
+async function _spSlipData(o){
+  const r = await apiFetch('/api/cashier/sp/' + encodeURIComponent(o.id) + '/slip');
+  if(!r || r.error) throw new Error(r?.error || 'مفيش بيانات للطلب');
+  const no = String(r.id).replace(/^SH-/, '');
+  const items = r.lines.map(l => ({ productTitle:l.title, variantTitle:l.variant, qty:l.qty, unitPrice:l.unit, barcodes:l.barcodes }));
+  return { prep:{ no, pieces:r.lines.reduce((s, l) => s + l.qty, 0) }, paidOnline:r.paid,
+    dateStr:new Date(r.created_at || Date.now()).toLocaleString('en-GB', { timeZone:'Africa/Cairo', day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false }),
+    customer:{ name:r.name, phone:r.phone }, items, subtotal:r.lines.reduce((s, l) => s + l.unit * l.qty, 0), discount:0, promoCode:(r.codes || []).join(', '),
+    shipping:r.shipping, total:r.total, payments:[{ method:r.paid ? 'online' : 'branch', amount:r.total }] };
 }
 async function _spPrepCanvas(o){
   const W = (typeof _uprPaperWidth !== 'undefined' && _uprPaperWidth === 58) ? 384 : 576, S = W / 576;
