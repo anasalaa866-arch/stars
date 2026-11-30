@@ -1727,6 +1727,16 @@ a{color:inherit;text-decoration:none}
   <!-- ═══════════════════════════════════════════════ -->
   <!-- 🆕 v28: PICKUP ORDERS PAGE (للكاشير) -->
   <!-- ═══════════════════════════════════════════════ -->
+  <div class="page" id="page-pickup-chats">
+    <div class="header" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div>
+        <div style="font-weight:800;font-size:16px;color:var(--gold)">💬 شاتات عملاء الاستلام</div>
+        <div style="font-size:11px;color:var(--muted)">طلبات وصلت الفرع أو بتتحضّر فيه · قراءة بس · بتختفي أول ما تسلّم الطلب</div>
+      </div>
+      <button onclick="pcLoad()" style="padding:6px 12px;background:var(--elev);color:var(--gold);border:1px solid var(--gold);border-radius:8px;font-family:Cairo,sans-serif;font-size:12px">🔄</button>
+    </div>
+    <div id="pc-list" style="padding:8px 12px 80px;overflow-y:auto;max-height:calc(100vh - 150px)"><div style="text-align:center;padding:40px;color:var(--muted)">⏳</div></div>
+  </div>
   <div class="page" id="page-pickup-orders">
     <div class="header" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <div>
@@ -1988,6 +1998,11 @@ a{color:inherit;text-decoration:none}
       <div>نقطة البيع</div>
     </div>
     <!-- 🆕 v28: Pickup Orders tab (للكاشير) -->
+    <div class="nav-item" data-page="pickup-chats" style="display:none;position:relative" id="nav-pickup-chats">
+      <div class="nav-ico">💬</div>
+      <div>شاتات العملاء</div>
+      <span id="pickup-chats-badge" style="display:none;position:absolute;top:4px;right:4px;background:#25D366;color:#fff;border-radius:99px;font-size:10px;font-weight:700;padding:2px 6px;min-width:18px;text-align:center">0</span>
+    </div>
     <div class="nav-item" data-page="pickup-orders" style="display:none" id="nav-pickup-orders">
       <div class="nav-ico">🏪</div>
       <div>استلام طلبات</div>
@@ -2582,7 +2597,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v926';
+const STARS_BUILD = 'v928';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -3137,6 +3152,8 @@ function showApp(){
       pickupNav.style.display = 'none';
     }
   }
+  const pcNav = document.getElementById('nav-pickup-chats');
+  if(pcNav) pcNav.style.display = ROLE === 'cashier' ? '' : 'none';
   
   // 🆕 v31: لو shop - اخفي كل الـ tabs التانية واظهر shop bs
   if(ROLE === 'shop'){
@@ -3186,10 +3203,11 @@ function showApp(){
     if(adminMode === 'cashier'){
       // تشغيل وضع الكاشير - نفس flow الكاشير العادي
       document.querySelectorAll('.nav-item').forEach(el => {
-        if(el.id !== 'nav-pos' && el.id !== 'nav-pickup-orders') el.style.display = 'none';
+        if(el.id !== 'nav-pos' && el.id !== 'nav-pickup-orders' && el.id !== 'nav-pickup-chats') el.style.display = 'none';
       });
       const pickupNav = $('nav-pickup-orders');
       if(pickupNav) pickupNav.style.display = '';
+      if($('nav-pickup-chats')) $('nav-pickup-chats').style.display = '';
       
       document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
       document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -3262,11 +3280,12 @@ function showApp(){
   if(ROLE === 'cashier'){
     document.querySelectorAll('.nav-item').forEach(el => {
       // 🆕 v28: الكاشير يشوف POS + Pickup orders
-      if(el.id !== 'nav-pos' && el.id !== 'nav-pickup-orders') el.style.display = 'none';
+      if(el.id !== 'nav-pos' && el.id !== 'nav-pickup-orders' && el.id !== 'nav-pickup-chats') el.style.display = 'none';
     });
     // اظهر nav-pickup-orders
     const pickupNav = $('nav-pickup-orders');
     if(pickupNav) pickupNav.style.display = '';
+    if($('nav-pickup-chats')) $('nav-pickup-chats').style.display = '';
     
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -3296,10 +3315,11 @@ function showApp(){
     if(smgrMode === 'cashier'){
       // المدير في وضع كاشير - نفس الـ flow بتاع الكاشير العادي
       document.querySelectorAll('.nav-item').forEach(el => {
-        if(el.id !== 'nav-pos' && el.id !== 'nav-pickup-orders') el.style.display = 'none';
+        if(el.id !== 'nav-pos' && el.id !== 'nav-pickup-orders' && el.id !== 'nav-pickup-chats') el.style.display = 'none';
       });
       const pickupNav = $('nav-pickup-orders');
       if(pickupNav) pickupNav.style.display = '';
+      if($('nav-pickup-chats')) $('nav-pickup-chats').style.display = '';
       
       document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
       document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -10589,7 +10609,131 @@ function _pickupSetBadge(count){
     badge.style.display = count > 0 ? 'inline-block' : 'none';
   }
 }
+// ═══ 🛍️ v927: تحضير طلبات الاستلام في الفرع + «العميل جاي» — شريط فوق مابيقطعش الشغل ═══
+let _spData = { prep:[], coming:[] }, _spSeen = new Set(), _spLastLateBeep = 0, _spTimer = null, _spOpen = false;
+function _spBeeps(n){ for(let i = 0; i < n; i++) setTimeout(() => playBeep(true), i * 350); }
+async function spPoll(){
+  if(!_spTimer) _spTimer = setInterval(spPoll, 30000);
+  try{
+    const r = await apiFetch('/api/cashier/sp-alerts');
+    if(!r || r.error) return;
+    _spData = r;
+    const ids = [...r.prep.map(o => 'p' + o.id), ...r.coming.map(o => 'c' + o.id)];
+    const fresh = ids.filter(i => !_spSeen.has(i));
+    ids.forEach(i => _spSeen.add(i));
+    if(fresh.length) _spBeeps(fresh.some(i => i[0] === 'c') ? 4 : 3);
+    else if(r.prep.some(o => o.late) && Date.now() - _spLastLateBeep > 5 * 60e3){ _spLastLateBeep = Date.now(); _spBeeps(3); }
+    spRenderBar();
+  }catch(_){}
+}
+function spRenderBar(){
+  let bar = document.getElementById('sp-bar');
+  const n = _spData.prep.length + _spData.coming.length;
+  if(!n){ if(bar) bar.remove(); _spOpen = false; return; }
+  if(!bar){ bar = document.createElement('div'); bar.id = 'sp-bar';
+    bar.style.cssText = 'position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:9000;max-width:min(680px,96vw);font-family:Cairo,sans-serif;direction:rtl';
+    document.body.appendChild(bar); }
+  const late = _spData.prep.some(o => o.late), hasC = _spData.coming.length;
+  const bg = hasC ? '#0e7490' : late ? '#dc2626' : '#7c3aed';
+  const head = [ _spData.prep.length ? `🛍️ ${_spData.prep.length} طلب محتاج تحضير` : '', hasC ? `🚗 ${hasC} عميل جاي يستلم` : '' ].filter(Boolean).join(' · ');
+  const row = (html) => `<div style="background:#fff;color:#111;border-radius:10px;padding:8px 10px;margin-top:6px;display:flex;gap:8px;align-items:center">${html}</div>`;
+  const esc = s => escapeHtml(String(s ?? ''));
+  const id = o => JSON.stringify(String(o.id)).replace(/"/g, '&quot;');
+  bar.innerHTML = `<div style="background:${bg};color:#fff;border-radius:0 0 14px 14px;padding:8px 12px;box-shadow:0 6px 20px rgba(0,0,0,.25)">
+    <div onclick="_spOpen=!_spOpen;spRenderBar()" style="cursor:pointer;font-weight:800;font-size:14px;display:flex;gap:8px;align-items:center">${head}<span style="margin-inline-start:auto;font-size:12px;opacity:.85">${_spOpen ? '▲ اخفي' : '▼ التفاصيل'}</span></div>
+    ${_spOpen ? `<div style="max-height:60vh;overflow:auto">
+      ${_spData.coming.map(o => row(`<div style="flex:1"><b>🚗 ${esc(o.name)}</b> جاي خلال نص ساعة — طلب <b style="font-family:Roboto">#${esc(o.id)}</b> · <span style="font-family:Roboto">${Number(o.total).toLocaleString('en-US')}</span> ج ${o.paid ? '✅ مدفوع' : '💰 COD'}
+          <div style="font-size:11px;color:#555">من ${new Date(o.at).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}</div></div>
+          <button onclick="spAck(${id(o)})" style="background:#0e7490;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:800;font-family:Cairo">تمام</button>`)).join('')}
+      ${_spData.prep.map(o => row(`<div style="flex:1"><b>🛍️ طلب <span style="font-family:Roboto">#${esc(o.id)}</span></b> — ${esc(o.name)} ${o.late ? `<span style="color:#dc2626;font-weight:800">⏰ ${o.mins} دقيقة</span>` : `<span style="color:#555;font-family:Roboto">${o.mins} د</span>`}
+          <div style="font-size:12px;color:#333;margin-top:3px">${o.lines.length ? o.lines.map(l => `${esc(l.title)} <b style="font-family:Roboto">× ${esc(l.qty)}</b>`).join(' · ') : esc(o.items)}</div></div>
+          <button onclick="spPrepared(${id(o)}, this)" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:800;font-family:Cairo;white-space:nowrap">✅ جهّزته</button>`)).join('')}
+    </div>` : ''}</div>`;
+}
+async function spPrepared(orderId, btn){
+  if(!confirm(`جهّزت طلب #${orderId}؟\nهيتعمله Fulfil من تريفيوم على شوبيفاي، والعميل هيوصله «طلبك جاهز».`)) return;
+  if(btn){ btn.disabled = true; btn.textContent = '⏳'; }
+  const r = await apiFetch(`/api/cashier/sp/${encodeURIComponent(orderId)}/prepared`, 'POST', {});
+  if(!r || r.error){ toast('❌ ' + (r?.error || 'مفيش رد'), 'error', 6000); if(btn){ btn.disabled = false; btn.textContent = '✅ جهّزته'; } return; }
+  toast(r.notified ? '✅ تمام — العميل اتبلّغ إن الطلب جاهز' : '✅ اتجهّز — بس الرسالة ماوصلتش: ' + (r.notify_error || ''), r.notified ? 'success' : 'warning', 6000);
+  spPoll(); if(document.getElementById('page-pickup-orders')?.classList.contains('active')) pickupRefresh();
+}
+async function spAck(orderId){ await apiFetch(`/api/cashier/sp/${encodeURIComponent(orderId)}/coming-ack`, 'POST', {}); spPoll(); }
+async function spNotify(orderId, btn){
+  if(!confirm(`تبعت للعميل إن طلب #${orderId} جاهز؟ (بتتبعت مرة واحدة بس)`)) return;
+  if(btn){ btn.disabled = true; btn.textContent = '⏳'; }
+  const r = await apiFetch(`/api/cashier/sp/${encodeURIComponent(orderId)}/notify`, 'POST', {});
+  if(r?.ok){ toast('📣 العميل اتبلّغ', 'success'); pickupRefresh(); return; }
+  if(r?.already){ toast('اتبلّغ قبل كده', 'warning'); pickupRefresh(); return; }
+  toast('❌ ' + (r?.error || 'مفيش رد') + ' — هيفتحلك واتساب تبعتها بإيدك', 'error', 6000);
+  if(btn){ btn.disabled = false; btn.textContent = '📣 بلّغ العميل'; }
+  pickupSendWhatsApp(orderId);
+}
+
+// ═══ 💬 v928: شاتات عملاء الاستلام (قراءة بس) — مترتّبة بآخر رسالة، والطلب بيختفي أول ما يتسلّم ═══
+let _pc = { list:[], unread:0, open:null };
+const _pcEsc = s => escapeHtml(String(s ?? ''));
+async function pcPoll(){
+  try{
+    const r = await apiFetch('/api/cashier/pickup-chats');
+    if(!r || r.error || r.on === false){ const n = $('nav-pickup-chats'); if(n && r?.on === false) n.style.display = 'none'; return; }
+    const prev = _pc.unread; _pc.list = r.chats || []; _pc.unread = r.unread || 0;
+    const b = $('pickup-chats-badge'); if(b){ b.textContent = _pc.unread; b.style.display = _pc.unread ? 'inline-block' : 'none'; }
+    if(_pc.unread > prev && typeof playBeep === 'function') playBeep(true);
+    if(document.getElementById('page-pickup-chats')?.classList.contains('active')) pcRender();
+  }catch(_){}
+}
+async function pcLoad(){ await pcPoll(); pcRender(); }
+function pcRender(){
+  const el = $('pc-list'); if(!el) return;
+  if(!_pc.list.length){ el.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">مفيش طلبات استلام في الفرع دلوقتي</div>'; return; }
+  const t = d => { const x = new Date(d), today = new Date().toDateString() === x.toDateString();
+    return today ? x.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }) : x.toLocaleDateString('en-GB', { day:'2-digit', month:'2-digit' }); };
+  el.innerHTML = _pc.list.map(c => {
+    const last = c.last ? (c.last.dir === 'in' ? '' : '↩️ ') + (c.last.body && !/^\((image|audio|video|document|sticker)\)$/.test(c.last.body) ? c.last.body : ({ image:'📷 صورة', audio:'🎤 صوت', document:'📎 ملف', template:'📋 رسالة' }[c.last.type] || '…')) : (c.has_wa ? 'مفيش رسايل' : 'مالوش رقم واتساب');
+    return `<div onclick="${c.has_wa ? `pcOpen(${JSON.stringify(String(c.id)).replace(/"/g, '&quot;')})` : ''}" style="display:flex;gap:10px;align-items:center;background:var(--elev);border:1px solid ${c.unread ? '#25D366' : 'var(--border)'};border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:${c.has_wa ? 'pointer' : 'default'}">
+      <div style="width:42px;height:42px;border-radius:50%;background:${c.here ? '#7c3aed' : '#334155'};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0">${_pcEsc((c.name || '؟').trim().charAt(0))}</div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;gap:6px;align-items:center"><b style="font-size:14px">${_pcEsc(c.name)}</b>
+          <span style="font-size:11px;color:var(--muted);font-family:Roboto">#${_pcEsc(String(c.id).replace(/^SH-/, ''))}</span>
+          ${c.here ? '<span style="font-size:10px;background:#7c3aed;color:#fff;border-radius:6px;padding:1px 6px">🛍️ بيتحضّر هنا</span>' : ''}
+          <span style="margin-inline-start:auto;font-size:11px;color:${c.unread ? '#25D366' : 'var(--muted)'};font-family:Roboto">${c.last ? t(c.last.ts) : ''}</span></div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span style="flex:1;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_pcEsc(last)}</span>
+          ${c.unread ? `<span style="background:#25D366;color:#fff;border-radius:99px;font-size:11px;font-weight:800;padding:1px 7px;font-family:Roboto">${c.unread}</span>` : ''}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px"><span style="font-family:Roboto">${Number(c.total).toLocaleString('en-US')}</span> ج · ${c.paid ? '✅ مدفوع' : '💰 هيدفع في الفرع'}</div>
+      </div></div>`;
+  }).join('');
+}
+async function pcOpen(orderId){
+  const ttl = `💬 #${_pcEsc(String(orderId).replace(/^SH-/, ''))} <span style="font-size:11px;font-weight:400;color:var(--muted)">(قراءة بس)</span>`;
+  _ofdModal('pc-chat', ttl, '<div style="padding:20px;text-align:center">⏳</div>');
+  let r; try{ r = await apiFetch('/api/cashier/pickup-chats/' + encodeURIComponent(orderId)); if(!r || r.error) throw new Error(r?.error || 'مفيش رد'); }
+  catch(e){ _ofdModal('pc-chat', ttl, `<div style="padding:16px;color:#fca5a5">${_pcEsc(e.message)}</div>`); return; }
+  const bubble = m => {
+    const out = m.dir === 'out';
+    const media = m.media ? (String(m.mime || '').startsWith('image/') ? `<img data-pcmedia="${m.id}" style="max-width:100%;border-radius:8px;display:block;min-height:60px;background:rgba(255,255,255,.06)">`
+      : String(m.mime || '').startsWith('audio/') ? `<audio data-pcmedia="${m.id}" controls style="width:220px"></audio>` : `<a data-pcmedia="${m.id}" data-dl="1" style="color:#60a5fa">📎 ${_pcEsc(m.filename || 'ملف')}</a>`) : '';
+    const body = m.body && !/^\((image|audio|video|document|sticker)\)$/.test(m.body) ? `<div style="white-space:pre-wrap">${_pcEsc(m.body)}</div>` : '';
+    return `<div style="display:flex;justify-content:${out ? 'flex-start' : 'flex-end'};margin:6px 0"><div style="max-width:82%;background:${out ? '#14532d' : '#334155'};color:#fff;border-radius:12px;padding:8px 10px;font-size:13.5px">
+      ${media}${body}<div style="font-size:10.5px;opacity:.7;margin-top:3px;font-family:Roboto">${out ? _pcEsc(m.by || 'كافيلاكس') + ' · ' : 'العميل · '}${new Date(m.ts).toLocaleString('en-GB', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}</div></div></div>`;
+  };
+  _ofdModal('pc-chat', `💬 ${_pcEsc(r.order.name)} · #${_pcEsc(String(orderId).replace(/^SH-/, ''))} <span style="font-size:11px;font-weight:400;color:var(--muted)">(قراءة بس)</span>`,
+    `<div style="font-size:12px;color:var(--muted);margin-bottom:6px"><span style="font-family:Roboto">${Number(r.order.total).toLocaleString('en-US')}</span> ج · ${r.order.paid ? '✅ مدفوع' : '💰 هيدفع في الفرع'}</div>`
+    + `<div>${(r.messages || []).map(bubble).join('') || '<div style="color:var(--muted);text-align:center;padding:16px">مفيش رسايل</div>'}</div>`);
+  document.querySelectorAll('#pc-chat [data-pcmedia]').forEach(async el => {
+    try{
+      const res = await fetch(API_URL.replace(/\/$/, '') + `/api/cashier/pickup-chats/${encodeURIComponent(orderId)}/media/${el.dataset.pcmedia}`, { headers:{ Authorization:'Bearer ' + TOKEN } });
+      if(!res.ok) throw 0;
+      const u = URL.createObjectURL(await res.blob());
+      if(el.dataset.dl){ el.href = u; el.target = '_blank'; } else { el.src = u; if(el.tagName === 'IMG') el.onclick = () => window.open(u, '_blank'); }
+    }catch(_){ el.outerHTML = '<span style="opacity:.7">(الملف مش متاح)</span>'; }
+  });
+  const box = document.querySelector('#pc-chat'); const sc = box && [...box.querySelectorAll('div')].find(d => d.scrollHeight > d.clientHeight + 5); if(sc) sc.scrollTop = sc.scrollHeight;
+  pcPoll();
+}
 async function pickupCheckCount(){
+  spPoll();   // 🛍️ v927
+  pcPoll();   // 💬 v928
   try {
     // 📉 v238: العدد بس (بدل القايمة كاملة) — توفير استهلاك السيرفر
     const r = await apiFetch('/api/cashier/pickup-orders?count_only=1');
@@ -10688,10 +10832,13 @@ function pickupRender(){
         <div style="font-size:11px;color:var(--muted)">${date}${itemsCount ? ' · ' + itemsCount + ' منتج' : ''}</div>
         <div style="font-weight:800;font-size:16px;color:var(--gold);font-family:Roboto,sans-serif">${(parseFloat(o.total) || 0).toLocaleString()} ج</div>
       </div>
-      <button onclick="event.stopPropagation();pickupSendWhatsApp(${JSON.stringify(o.id).replace(/"/g,'&quot;')})" ${o.phone ? '' : 'disabled'}
+      ${o.sp_routed && !o.sp_prepared_at ? `<button onclick="event.stopPropagation();spPrepared(${JSON.stringify(String(o.id)).replace(/"/g,'&quot;')}, this)"
+              style="width:100%;margin-top:10px;padding:10px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-family:Cairo,sans-serif;font-weight:800;font-size:13px">🛍️ بيتحضّر هنا — ✅ جهّزته</button>`
+      : o.sp_ready_at ? `<div style="margin-top:10px;padding:8px;background:#dcfce7;color:#166534;border-radius:8px;text-align:center;font-weight:700;font-size:12.5px">📣 اتبلّغ <span style="font-family:Roboto">${new Date(o.sp_ready_at).toLocaleString('en-GB', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}</span></div>`
+      : `<button onclick="event.stopPropagation();spNotify(${JSON.stringify(String(o.id)).replace(/"/g,'&quot;')}, this)" ${o.phone ? '' : 'disabled'}
               style="width:100%;margin-top:10px;padding:10px;background:${o.phone?'#25D366':'var(--border)'};color:#fff;border:none;border-radius:8px;font-family:Cairo,sans-serif;font-weight:700;font-size:13px;cursor:${o.phone?'pointer':'not-allowed'};opacity:${o.phone?'1':'.5'}">
-        💬 إرسال "الطلب جاهز" واتساب
-      </button>
+        📣 بلّغ العميل إن الطلب جاهز
+      </button>`}
     </div>`;
   }).join('');
 }
@@ -15060,6 +15207,7 @@ document.querySelectorAll('.nav-item').forEach(el => {
     if(page === 'stocktake') loadStkSessions();
     if(page === 'pos') loadPosPage();
     if(page === 'pickup-orders') loadPickupOrders();
+    if(page === 'pickup-chats') pcLoad();
     if(page === 'store-mgr') loadStoreMgrPage && loadStoreMgrPage();
   });
 });
