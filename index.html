@@ -1727,6 +1727,16 @@ a{color:inherit;text-decoration:none}
   <!-- ═══════════════════════════════════════════════ -->
   <!-- 🆕 v28: PICKUP ORDERS PAGE (للكاشير) -->
   <!-- ═══════════════════════════════════════════════ -->
+  <div class="page" id="page-courier-chats">
+    <div class="header" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div>
+        <div style="font-weight:800;font-size:16px;color:var(--gold)">💬 شاتات العملاء</div>
+        <div style="font-size:11px;color:var(--muted)">الطلبات اللي اتبعتلها «خرج للتوصيل» · قراءة بس · مترتبة بآخر رسالة</div>
+      </div>
+      <button onclick="ccLoad()" style="padding:6px 12px;background:var(--elev);color:var(--gold);border:1px solid var(--gold);border-radius:8px;font-family:Cairo,sans-serif;font-size:12px">🔄</button>
+    </div>
+    <div id="cc-list" style="padding:8px 12px 80px;overflow-y:auto;max-height:calc(100vh - 150px)"><div style="text-align:center;padding:40px;color:var(--muted)">⏳</div></div>
+  </div>
   <div class="page" id="page-pickup-chats">
     <div class="header" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
@@ -1974,6 +1984,11 @@ a{color:inherit;text-decoration:none}
     <div class="nav-item active" data-page="orders" data-role="courier">
       <div class="nav-ico">📦</div>
       <div>الطلبات</div>
+    </div>
+    <div class="nav-item" data-page="courier-chats" data-role="courier" style="position:relative">
+      <div class="nav-ico">💬</div>
+      <div>الشاتات</div>
+      <span id="courier-chats-badge" style="display:none;position:absolute;top:4px;right:4px;background:#25D366;color:#fff;border-radius:99px;font-size:10px;font-weight:700;padding:2px 6px;min-width:18px;text-align:center">0</span>
     </div>
     <div class="nav-item" data-page="dashboard" data-role="courier">
       <div class="nav-ico">📊</div>
@@ -2597,7 +2612,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v930';
+const STARS_BUILD = 'v931';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -15259,6 +15274,7 @@ document.querySelectorAll('.nav-item').forEach(el => {
     if(page === 'pos') loadPosPage();
     if(page === 'pickup-orders') loadPickupOrders();
     if(page === 'pickup-chats') pcLoad();
+    if(page === 'courier-chats') ccLoad();
     if(page === 'store-mgr') loadStoreMgrPage && loadStoreMgrPage();
   });
 });
@@ -15540,6 +15556,7 @@ async function ofdSendGo(btn){
   }catch(e){ toast('❌ ' + e.message, 'error'); btn.disabled = false; ofdSelCount(); }
 }
 async function ofdPoll(){
+  if(!_cc.timer) ccPoll();   // 💬 v931
   if(!_ofd.timer) _ofd.timer = setInterval(() => { if(document.getElementById('page-orders')?.classList.contains('active')) ofdPoll(); }, 30000);
   try{
     const r = await api('/api/courier/ofd/status');
@@ -15571,6 +15588,42 @@ function ofdDecorate(){
     if(head) head.after(el); else card.prepend(el);
     el.style.padding = '0 12px';
   }
+}
+
+// ═══ 💬 v931: صفحة الشاتات للمندوب — نفس شات «خرج للتوصيل» بس متجمّعة ومترتبة بآخر رسالة ═══
+var _cc = { list:[], unread:0, timer:null };
+async function ccPoll(){
+  if(!_cc.timer) _cc.timer = setInterval(() => { if(ROLE === 'courier') ccPoll(); }, 30000);
+  try{
+    const r = await api('/api/courier/ofd/chats');
+    const prev = _cc.unread; _cc.list = r.chats || []; _cc.unread = r.unread || 0;
+    const b = document.getElementById('courier-chats-badge'); if(b){ b.textContent = _cc.unread; b.style.display = _cc.unread ? 'inline-block' : 'none'; }
+    if(_cc.unread > prev && prev >= 0 && typeof playBeep === 'function' && _cc.seenOnce) playBeep(true);
+    _cc.seenOnce = true;
+    if(document.getElementById('page-courier-chats')?.classList.contains('active')) ccRender();
+  }catch(_){}
+}
+async function ccLoad(){ await ccPoll(); ccRender(); }
+function ccRender(){
+  const el = document.getElementById('cc-list'); if(!el) return;
+  const e = s => _ofdEsc(String(s ?? ''));
+  if(!_cc.list.length){ el.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">مفيش شاتات — الشات بيتفتح بعد ما تبعت «خرج للتوصيل»</div>'; return; }
+  const t = d => { const x = new Date(d); return new Date().toDateString() === x.toDateString() ? x.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }) : x.toLocaleDateString('en-GB', { day:'2-digit', month:'2-digit' }); };
+  el.innerHTML = _cc.list.map(c => {
+    const l = c.last;
+    const txt = l ? (l.dir === 'in' ? '' : '↩️ ') + (l.body && !/^\((image|audio|video|document|sticker|location)\)$/.test(l.body) ? l.body : ({ image:'📷 صورة', audio:'🎤 صوت', location:'📍 لوكيشن', document:'📎 ملف', template:'📋 رسالة' }[l.type] || '…')) : 'مفيش رسايل';
+    return `<div onclick="ofdChatOpen(${JSON.stringify(String(c.id)).replace(/"/g, '&quot;')}).then(ccPoll)" style="display:flex;gap:10px;align-items:center;background:var(--elev);border:1px solid ${c.unread ? '#25D366' : 'var(--border)'};border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;${c.delivered ? 'opacity:.6' : ''}">
+      <div style="width:42px;height:42px;border-radius:50%;background:#334155;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0">${e((c.name || '؟').trim().charAt(0))}</div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;gap:6px;align-items:center"><b style="font-size:14px">${e(c.name)}</b>
+          <span style="font-size:11px;color:var(--muted);font-family:Roboto">#${e(String(c.id).replace(/^SH-/, ''))}</span>
+          ${c.delivered ? '<span style="font-size:10px;background:#16a34a;color:#fff;border-radius:6px;padding:1px 6px">✅ اتسلّم</span>' : ''}
+          <span style="margin-inline-start:auto;font-size:11px;color:${c.unread ? '#25D366' : 'var(--muted)'};font-family:Roboto">${l ? t(l.ts) : ''}</span></div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:2px"><span style="flex:1;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${e(txt)}</span>
+          ${c.unread ? `<span style="background:#25D366;color:#fff;border-radius:99px;font-size:11px;font-weight:800;padding:1px 7px;font-family:Roboto">${c.unread}</span>` : ''}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">📍 ${e(c.area || '')} · <span style="font-family:Roboto">${Number(c.total).toLocaleString('en-US')}</span> ج ${c.paid ? '✅ مدفوع' : '💵 COD'}</div>
+      </div></div>`;
+  }).join('');
 }
 async function ofdChatOpen(orderId){
   _ofdModal('ofd-chat', `💬 شات طلب #${_ofdEsc(String(orderId).replace(/^SH-/, ''))} <span style="font-size:11px;font-weight:400;color:var(--muted)">(قراءة بس)</span>`, '<div style="padding:20px;text-align:center">⏳</div>');
