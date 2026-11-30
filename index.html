@@ -2615,7 +2615,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v933';
+const STARS_BUILD = 'v934';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10629,7 +10629,7 @@ function _pickupSetBadge(count){
 }
 // ═══ 🛍️ v927: تحضير طلبات الاستلام في الفرع + «العميل جاي» — شريط فوق مابيقطعش الشغل ═══
 let _spData = { prep:[], coming:[] }, _spSeen = new Set(), _spLastLateBeep = 0, _spTimer = null, _spOpen = false;
-function _spBeeps(n){ for(let i = 0; i < n; i++) setTimeout(() => playBeep(true), i * 350); }
+function _spBeeps(n){ playBeep(true); }   // 🔔 v934: رنة واحدة بس للكاشير
 async function spPoll(){
   if(!_spTimer) _spTimer = setInterval(spPoll, 30000);
   try{
@@ -10720,7 +10720,57 @@ function spPrintId(id){
     <div style="display:flex;justify-content:space-between;font-size:12px"><span>عدد القطع</span><b dir="ltr">${qty}</b></div>
     <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900"><span>${o.paid ? 'مدفوع ✅' : 'المطلوب من العميل'}</span><b dir="ltr">${Number(o.total || 0).toLocaleString('en-US')} EGP</b></div>
     <div style="margin-top:14px;font-size:11px">حضّره: ______________</div></div>`;
+  // 🖨️ v934: نفس مسار طباعة الريسيت — صورة على الطابعة الحرارية، والمتصفح احتياطي بس
+  if(typeof _uprActiveDriver !== 'undefined' && _uprActiveDriver !== 'browser' && typeof uprIsConnected === 'function' && uprIsConnected()){
+    _spPrepCanvas(o).then(cv => uprWrite(_uprCanvasToRaster(cv))).then(() => toast('🖨️ اتطبعت ورقة التحضير', 'success'))
+      .catch(err => { console.warn('prep raster print failed:', err); toast('⚠️ ' + err.message + ' — هنطبع من المتصفح', 'warning'); uprPrintBrowser(html); });
+    return;
+  }
   if(typeof uprPrintBrowser === 'function') uprPrintBrowser(html); else { const w = window.open(''); w.document.write(html); w.print(); }
+}
+async function _spPrepCanvas(o){
+  const W = (typeof _uprPaperWidth !== 'undefined' && _uprPaperWidth === 58) ? 384 : 576, S = W / 576;
+  try{ await Promise.all(['400','700','900'].map(w => document.fonts.load(`${w} 20px Cairo`))); }catch(e){}
+  const F = (sz, wt) => `${wt || 700} ${Math.round(sz * S)}px Cairo, Tahoma, Arial, sans-serif`;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = 5000;
+  const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, cv.height); c.fillStyle = '#000'; c.strokeStyle = '#000'; c.textBaseline = 'top';
+  const M = Math.round(14 * S); let y = Math.round(10 * S);
+  const isAr = t => /[\u0600-\u06FF]/.test(String(t));
+  const text = (t, x, sz, wt, align) => { c.font = F(sz, wt); c.direction = isAr(t) ? 'rtl' : 'ltr'; c.textAlign = align; c.fillText(String(t ?? ''), x, y); c.direction = 'ltr'; };
+  const center = (t, sz, wt, gap) => { text(t, W / 2, sz, wt, 'center'); y += Math.round(sz * S * 1.4) + (gap || 0); };
+  const row = (r, l, sz, wt) => { text(r, W - M, sz, wt, 'right'); text(l, M, sz, wt, 'left'); y += Math.round(sz * S * 1.45); };
+  const line = () => { c.lineWidth = 2; c.setLineDash([8 * S, 6 * S]); c.beginPath(); c.moveTo(M, y); c.lineTo(W - M, y); c.stroke(); c.setLineDash([]); y += Math.round(12 * S); };
+  const wrap = (t, maxW, sz, wt) => { c.font = F(sz, wt); const out = []; let cur = ''; for(const w of String(t || '').split(/\s+/)){ const tr = cur ? cur + ' ' + w : w; if(c.measureText(tr).width > maxW && cur){ out.push(cur); cur = w; } else cur = tr; } if(cur) out.push(cur); return out; };
+  center('CAFELAX — ورقة تحضير', 30, 900);
+  center('استلام من الفرع', 22, 700, 4);
+  center('#' + String(o.id).replace(/^SH-/, ''), 64, 900, 6);
+  if(o.name) center(o.name, 28, 800);
+  if(o.phone) center(o.phone, 24, 700);
+  center(new Date(o.created_at || Date.now()).toLocaleString('en-GB', { timeZone:'Africa/Cairo', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false }), 20, 600, 4);
+  line();
+  const lines = (o.lines || []).length ? o.lines : [{ title:o.items || '', qty:'' }];
+  let qty = 0;
+  for(const l of lines){
+    qty += Number(l.qty) || 0;
+    const title = (l.title || '') + (l.variant ? ' — ' + l.variant : '');
+    const box = Math.round(26 * S), qW = Math.round(70 * S);
+    c.lineWidth = 3; c.strokeRect(W - M - box, y + 2, box, box);   // ☐
+    if(l.qty !== '') text(l.qty + '×', M, 30, 900, 'left');
+    const tl = wrap(title, W - 2 * M - box - qW - 16 * S, 24, 800);
+    for(const ln of tl){ text(ln, W - M - box - 12 * S, 24, 800, 'right'); y += Math.round(24 * S * 1.4); }
+    if(tl.length < 2) y += Math.round(6 * S);
+    if(l.sku){ text(l.sku, W - M - box - 12 * S, 18, 600, 'right'); y += Math.round(18 * S * 1.4); }
+    y += Math.round(8 * S);
+  }
+  line();
+  row('عدد القطع', String(qty), 24, 800);
+  row(o.paid ? 'مدفوع ✅' : 'المطلوب من العميل', Number(o.total || 0).toLocaleString('en-US') + ' EGP', 30, 900);
+  y += Math.round(30 * S);
+  row('حضّره: ______________', '', 22, 700);
+  y += Math.round(40 * S);
+  const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y / 8) * 8;
+  out.getContext('2d').drawImage(cv, 0, 0);
+  return out;
 }
 async function spCancel(id, btn){
   const reason = prompt(`إلغاء طلب #${String(id).replace(/^SH-/, '')}\nالشحنة هتتلغي على شوبيفاي والبضاعة هترجع ستوك الفرع.\n\nاكتب سبب الإلغاء:`);
