@@ -2597,7 +2597,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v928';
+const STARS_BUILD = 'v929';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10640,13 +10640,16 @@ function spRenderBar(){
   const esc = s => escapeHtml(String(s ?? ''));
   const id = o => JSON.stringify(String(o.id)).replace(/"/g, '&quot;');
   bar.innerHTML = `<div style="background:${bg};color:#fff;border-radius:0 0 14px 14px;padding:8px 12px;box-shadow:0 6px 20px rgba(0,0,0,.25)">
-    <div onclick="_spOpen=!_spOpen;spRenderBar()" style="cursor:pointer;font-weight:800;font-size:14px;display:flex;gap:8px;align-items:center">${head}<span style="margin-inline-start:auto;font-size:12px;opacity:.85">${_spOpen ? '▲ اخفي' : '▼ التفاصيل'}</span></div>
+    <div onclick="_spOpen=!_spOpen;spRenderBar()" style="cursor:pointer;font-weight:800;font-size:14px;display:flex;gap:8px;align-items:center">${head}
+      <button onclick="event.stopPropagation();spGoOrders()" style="margin-inline-start:auto;background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:3px 10px;font-family:Cairo;font-weight:700;font-size:12px">📦 الطلبات</button>
+      <span style="font-size:12px;opacity:.85">${_spOpen ? '▲ اخفي' : '▼ التفاصيل'}</span></div>
     ${_spOpen ? `<div style="max-height:60vh;overflow:auto">
       ${_spData.coming.map(o => row(`<div style="flex:1"><b>🚗 ${esc(o.name)}</b> جاي خلال نص ساعة — طلب <b style="font-family:Roboto">#${esc(o.id)}</b> · <span style="font-family:Roboto">${Number(o.total).toLocaleString('en-US')}</span> ج ${o.paid ? '✅ مدفوع' : '💰 COD'}
           <div style="font-size:11px;color:#555">من ${new Date(o.at).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}</div></div>
           <button onclick="spAck(${id(o)})" style="background:#0e7490;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:800;font-family:Cairo">تمام</button>`)).join('')}
       ${_spData.prep.map(o => row(`<div style="flex:1"><b>🛍️ طلب <span style="font-family:Roboto">#${esc(o.id)}</span></b> — ${esc(o.name)} ${o.late ? `<span style="color:#dc2626;font-weight:800">⏰ ${o.mins} دقيقة</span>` : `<span style="color:#555;font-family:Roboto">${o.mins} د</span>`}
           <div style="font-size:12px;color:#333;margin-top:3px">${o.lines.length ? o.lines.map(l => `${esc(l.title)} <b style="font-family:Roboto">× ${esc(l.qty)}</b>`).join(' · ') : esc(o.items)}</div></div>
+          <button onclick="spPrintId(${id(o)})" title="اطبع ورقة التحضير" style="background:#fff;color:#111;border:1px solid #ccc;border-radius:8px;padding:8px 10px;font-weight:800;font-family:Cairo">🖨️</button>
           <button onclick="spPrepared(${id(o)}, this)" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:800;font-family:Cairo;white-space:nowrap">✅ جهّزته</button>`)).join('')}
     </div>` : ''}</div>`;
 }
@@ -10657,6 +10660,48 @@ async function spPrepared(orderId, btn){
   if(!r || r.error){ toast('❌ ' + (r?.error || 'مفيش رد'), 'error', 6000); if(btn){ btn.disabled = false; btn.textContent = '✅ جهّزته'; } return; }
   toast(r.notified ? '✅ تمام — العميل اتبلّغ إن الطلب جاهز' : '✅ اتجهّز — بس الرسالة ماوصلتش: ' + (r.notify_error || ''), r.notified ? 'success' : 'warning', 6000);
   spPoll(); if(document.getElementById('page-pickup-orders')?.classList.contains('active')) pickupRefresh();
+}
+
+// 🖨️ v929: ورقة تحضير + فتح صفحة الطلبات + إلغاء طلب اتجهّز في الفرع
+function spGoOrders(){ const n = document.getElementById('nav-pickup-orders'); if(n){ n.click(); _spOpen = false; spRenderBar(); } }
+function _spFindOrder(id){
+  const a = (_spData.prep || []).find(o => String(o.id) === String(id));
+  if(a) return a;
+  const b = (Array.isArray(_pickupOrdersCache) ? _pickupOrdersCache : []).find(o => String(o.id) === String(id));
+  if(!b) return null;
+  let li = b.line_items; if(typeof li === 'string'){ try{ li = JSON.parse(li); }catch(_){ li = []; } }
+  return { id:b.id, name:b.name, phone:b.phone, total:b.total, paid:b.paid, created_at:b.created_at, items:b.items,
+    lines:Array.isArray(li) ? li.map(l => ({ title:l.title || l.name, variant:l.variant_title && l.variant_title !== 'Default Title' ? l.variant_title : null, qty:l.quantity || l.qty, sku:l.sku })) : [] };
+}
+function spPrintId(id){
+  const o = _spFindOrder(id); if(!o){ toast('مش لاقي الطلب — اعمل تحديث', 'error'); return; }
+  const e = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const qty = (o.lines || []).reduce((s, l) => s + (Number(l.qty) || 0), 0);
+  const html = `<div dir="rtl" style="font-family:Arial,sans-serif;color:#000">
+    <div style="text-align:center;font-weight:900;font-size:15px">CAFELAX — ورقة تحضير</div>
+    <div style="text-align:center;font-size:11px">استلام من الفرع</div>
+    <div style="text-align:center;font-size:30px;font-weight:900;margin:6px 0;font-family:Arial" dir="ltr">#${e(String(o.id).replace(/^SH-/, ''))}</div>
+    <div style="font-size:13px"><b>${e(o.name)}</b></div>
+    <div style="font-size:12px" dir="ltr">${e(o.phone || '')}</div>
+    <div style="font-size:11px" dir="ltr">${new Date(o.created_at || Date.now()).toLocaleString('en-GB', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}</div>
+    <hr style="border:0;border-top:1px dashed #000">
+    ${(o.lines || []).length ? o.lines.map(l => `<div style="display:flex;gap:6px;margin:5px 0;font-size:13px"><b style="min-width:28px;font-size:15px" dir="ltr">${e(l.qty)}×</b>
+      <div style="flex:1">${e(l.title)}${l.variant ? ' — ' + e(l.variant) : ''}${l.sku ? `<div style="font-size:10px" dir="ltr">${e(l.sku)}</div>` : ''}</div><span style="font-size:16px">☐</span></div>`).join('') : `<div style="font-size:13px">${e(o.items || '')}</div>`}
+    <hr style="border:0;border-top:1px dashed #000">
+    <div style="display:flex;justify-content:space-between;font-size:12px"><span>عدد القطع</span><b dir="ltr">${qty}</b></div>
+    <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900"><span>${o.paid ? 'مدفوع ✅' : 'المطلوب من العميل'}</span><b dir="ltr">${Number(o.total || 0).toLocaleString('en-US')} EGP</b></div>
+    <div style="margin-top:14px;font-size:11px">حضّره: ______________</div></div>`;
+  if(typeof uprPrintBrowser === 'function') uprPrintBrowser(html); else { const w = window.open(''); w.document.write(html); w.print(); }
+}
+async function spCancel(id, btn){
+  const reason = prompt(`إلغاء طلب #${String(id).replace(/^SH-/, '')}\nالشحنة هتتلغي على شوبيفاي والبضاعة هترجع ستوك الفرع.\n\nاكتب سبب الإلغاء:`);
+  if(reason == null) return;
+  if(!reason.trim()){ toast('لازم تكتب السبب', 'error'); return; }
+  if(btn){ btn.disabled = true; btn.textContent = '⏳'; }
+  const r = await apiFetch(`/api/cashier/sp/${encodeURIComponent(id)}/cancel`, 'POST', { reason:reason.trim() });
+  if(!r || r.error){ toast('❌ ' + (r?.error || 'مفيش رد'), 'error', 7000); if(btn){ btn.disabled = false; btn.textContent = '❌ إلغاء الطلب'; } return; }
+  toast('✅ الطلب اتلغى والستوك رجع الفرع', 'success', 5000);
+  pickupRefresh(); spPoll();
 }
 async function spAck(orderId){ await apiFetch(`/api/cashier/sp/${encodeURIComponent(orderId)}/coming-ack`, 'POST', {}); spPoll(); }
 async function spNotify(orderId, btn){
@@ -10832,6 +10877,10 @@ function pickupRender(){
         <div style="font-size:11px;color:var(--muted)">${date}${itemsCount ? ' · ' + itemsCount + ' منتج' : ''}</div>
         <div style="font-weight:800;font-size:16px;color:var(--gold);font-family:Roboto,sans-serif">${(parseFloat(o.total) || 0).toLocaleString()} ج</div>
       </div>
+      ${o.sp_routed ? `<div style="display:flex;gap:6px;margin-top:10px">
+          <button onclick="event.stopPropagation();spPrintId(${JSON.stringify(String(o.id)).replace(/"/g,'&quot;')})" style="padding:8px 12px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif;font-weight:700;font-size:12.5px">🖨️ طباعة</button>
+          ${o.sp_prepared_at ? `<button onclick="event.stopPropagation();spCancel(${JSON.stringify(String(o.id)).replace(/"/g,'&quot;')}, this)" style="padding:8px 12px;background:transparent;color:#dc2626;border:1px solid #dc2626;border-radius:8px;font-family:Cairo,sans-serif;font-weight:700;font-size:12.5px">❌ إلغاء الطلب</button>` : ''}
+        </div>` : ''}
       ${o.sp_routed && !o.sp_prepared_at ? `<button onclick="event.stopPropagation();spPrepared(${JSON.stringify(String(o.id)).replace(/"/g,'&quot;')}, this)"
               style="width:100%;margin-top:10px;padding:10px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-family:Cairo,sans-serif;font-weight:800;font-size:13px">🛍️ بيتحضّر هنا — ✅ جهّزته</button>`
       : o.sp_ready_at ? `<div style="margin-top:10px;padding:8px;background:#dcfce7;color:#166534;border-radius:8px;text-align:center;font-weight:700;font-size:12.5px">📣 اتبلّغ <span style="font-family:Roboto">${new Date(o.sp_ready_at).toLocaleString('en-GB', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}</span></div>`
