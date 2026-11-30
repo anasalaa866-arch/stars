@@ -2597,7 +2597,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v929';
+const STARS_BUILD = 'v930';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10648,7 +10648,8 @@ function spRenderBar(){
           <div style="font-size:11px;color:#555">من ${new Date(o.at).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}</div></div>
           <button onclick="spAck(${id(o)})" style="background:#0e7490;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:800;font-family:Cairo">تمام</button>`)).join('')}
       ${_spData.prep.map(o => row(`<div style="flex:1"><b>🛍️ طلب <span style="font-family:Roboto">#${esc(o.id)}</span></b> — ${esc(o.name)} ${o.late ? `<span style="color:#dc2626;font-weight:800">⏰ ${o.mins} دقيقة</span>` : `<span style="color:#555;font-family:Roboto">${o.mins} د</span>`}
-          <div style="font-size:12px;color:#333;margin-top:3px">${o.lines.length ? o.lines.map(l => `${esc(l.title)} <b style="font-family:Roboto">× ${esc(l.qty)}</b>`).join(' · ') : esc(o.items)}</div></div>
+          <div style="font-size:12px;color:#333;margin-top:3px">${o.lines.length ? o.lines.map(l => `${esc(l.title)} <b style="font-family:Roboto">× ${esc(l.qty)}</b>`).join(' · ') : esc(o.items)}</div>
+          ${o.confirmed === false ? `<div style="margin-top:4px;background:#fef3c7;color:#92400e;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:800">⚠️ العميل لسه ماأكدش — كلّمه الأول ${o.phone ? `<a href="tel:${esc(o.phone)}" style="color:#92400e;font-family:Roboto" dir="ltr">📞 ${esc(o.phone)}</a>` : ''}</div>` : ''}</div>
           <button onclick="spPrintId(${id(o)})" title="اطبع ورقة التحضير" style="background:#fff;color:#111;border:1px solid #ccc;border-radius:8px;padding:8px 10px;font-weight:800;font-family:Cairo">🖨️</button>
           <button onclick="spPrepared(${id(o)}, this)" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:800;font-family:Cairo;white-space:nowrap">✅ جهّزته</button>`)).join('')}
     </div>` : ''}</div>`;
@@ -10877,6 +10878,7 @@ function pickupRender(){
         <div style="font-size:11px;color:var(--muted)">${date}${itemsCount ? ' · ' + itemsCount + ' منتج' : ''}</div>
         <div style="font-weight:800;font-size:16px;color:var(--gold);font-family:Roboto,sans-serif">${(parseFloat(o.total) || 0).toLocaleString()} ج</div>
       </div>
+      ${o.sp_routed && !o.sp_confirmed && !o.sp_prepared_at ? `<div style="margin-top:10px;background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:800">⚠️ العميل لسه ماأكدش الاستلام — كلّمه الأول قبل ما تحضّر</div>` : ''}
       ${o.sp_routed ? `<div style="display:flex;gap:6px;margin-top:10px">
           <button onclick="event.stopPropagation();spPrintId(${JSON.stringify(String(o.id)).replace(/"/g,'&quot;')})" style="padding:8px 12px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif;font-weight:700;font-size:12.5px">🖨️ طباعة</button>
           ${o.sp_prepared_at ? `<button onclick="event.stopPropagation();spCancel(${JSON.stringify(String(o.id)).replace(/"/g,'&quot;')}, this)" style="padding:8px 12px;background:transparent;color:#dc2626;border:1px solid #dc2626;border-radius:8px;font-family:Cairo,sans-serif;font-weight:700;font-size:12.5px">❌ إلغاء الطلب</button>` : ''}
