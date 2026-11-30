@@ -1745,6 +1745,7 @@ a{color:inherit;text-decoration:none}
       </div>
       <button onclick="pcLoad()" style="padding:6px 12px;background:var(--elev);color:var(--gold);border:1px solid var(--gold);border-radius:8px;font-family:Cairo,sans-serif;font-size:12px">🔄</button>
     </div>
+    <div style="padding:6px 12px 0"><input id="pc-q" type="search" oninput="pcRender()" placeholder="🔍 ابحث برقم الطلب، التليفون، أو الاسم..." style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--elev);color:inherit;font-family:Cairo,sans-serif;font-size:13px"></div>
     <div id="pc-list" style="padding:8px 12px 80px;overflow-y:auto;max-height:calc(100vh - 150px)"><div style="text-align:center;padding:40px;color:var(--muted)">⏳</div></div>
   </div>
   <div class="page" id="page-pickup-orders">
@@ -2615,7 +2616,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v934';
+const STARS_BUILD = 'v935';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10829,9 +10830,15 @@ async function pcLoad(){ await pcPoll(); pcRender(); }
 function pcRender(){
   const el = $('pc-list'); if(!el) return;
   if(!_pc.list.length){ el.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">مفيش طلبات استلام في الفرع دلوقتي</div>'; return; }
+  // 🔍 v935: بحث برقم الطلب / التليفون / الاسم
+  const _q = String($('pc-q')?.value || '').trim().toLowerCase().replace(/^#|^sh-/i, '');
+  const _qd = _q.replace(/\D/g, '').replace(/^20(?=1)/, '0');
+  const list = !_q ? _pc.list : _pc.list.filter(c => String(c.id).toLowerCase().includes(_q) || String(c.name || '').toLowerCase().includes(_q)
+    || (_qd.length >= 3 && String(c.phone || '').replace(/\D/g, '').replace(/^20(?=1)/, '0').includes(_qd)));
+  if(!list.length){ el.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">مفيش نتايج</div>'; return; }
   const t = d => { const x = new Date(d), today = new Date().toDateString() === x.toDateString();
     return today ? x.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }) : x.toLocaleDateString('en-GB', { day:'2-digit', month:'2-digit' }); };
-  el.innerHTML = _pc.list.map(c => {
+  el.innerHTML = list.map(c => {
     const last = c.last ? (c.last.dir === 'in' ? '' : '↩️ ') + (c.last.body && !/^\((image|audio|video|document|sticker)\)$/.test(c.last.body) ? c.last.body : ({ image:'📷 صورة', audio:'🎤 صوت', document:'📎 ملف', template:'📋 رسالة' }[c.last.type] || '…')) : (c.has_wa ? 'مفيش رسايل' : 'مالوش رقم واتساب');
     return `<div onclick="${c.has_wa ? `pcOpen(${JSON.stringify(String(c.id)).replace(/"/g, '&quot;')})` : ''}" style="display:flex;gap:10px;align-items:center;background:var(--elev);border:1px solid ${c.unread ? '#25D366' : 'var(--border)'};border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:${c.has_wa ? 'pointer' : 'default'}">
       <div style="width:42px;height:42px;border-radius:50%;background:${c.here ? '#7c3aed' : '#334155'};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0">${_pcEsc((c.name || '؟').trim().charAt(0))}</div>
