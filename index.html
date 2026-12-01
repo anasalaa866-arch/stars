@@ -2618,7 +2618,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v941';
+const STARS_BUILD = 'v942';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10872,7 +10872,7 @@ async function mtPay(id){
   toast('✅ اتسجّل', 'success'); _mt.cur.ticket = r.ticket; mtPrint(r.ticket); mtView(id);
 }
 // 🧾 إيصال الصيانة — على الطابعة الحرارية (نفس مسار الريسيت)، والمتصفح احتياطي
-async function _mtCanvas(t){
+async function _mtCanvas(t, copy){
   const W = (typeof _uprPaperWidth !== 'undefined' && _uprPaperWidth === 58) ? 384 : 576, S = W / 576;
   try{ await Promise.all(['400','700','800','900'].map(w => document.fonts.load(`${w} 20px Cairo`))); }catch(e){}
   const F = (sz, wt) => `${wt || 700} ${Math.round(sz * S)}px Cairo, Tahoma, Arial, sans-serif`;
@@ -10890,6 +10890,7 @@ async function _mtCanvas(t){
   const logo = typeof CAFELAX_LOGO_B64 !== 'undefined' && typeof _uprLoadImg === 'function' ? await _uprLoadImg(CAFELAX_LOGO_B64).catch(() => null) : null;
   if(logo){ const lw = Math.round(W * 0.5), lh = Math.round(logo.height * lw / logo.width); c.drawImage(logo, (W - lw) / 2, y, lw, lh); y += lh + Math.round(6 * S); } else center('CAFELAX', 46, 900);
   center('إيصال استلام مكنة صيانة', 26, 900, 2);
+  if(copy){ const ch = Math.round(40 * S); c.fillRect(M, y, W - 2 * M, ch); c.fillStyle = '#fff'; y += Math.round(6 * S); center(copy, 24, 900); c.fillStyle = '#000'; y += Math.round(8 * S); }
   center(t.no, 64, 900, 2);
   const bars = _c128Bars(t.no), mod = Math.max(2, Math.floor((W - 2 * M) / (bars.reduce((a, b) => a + b, 0) + 20))), bw = bars.reduce((a, b) => a + b, 0) * mod, bh = Math.round(70 * S);
   let x = Math.round((W - bw) / 2); bars.forEach((w, i) => { if(i % 2 === 0) c.fillRect(x, y, w * mod, bh); x += w * mod; }); y += bh + Math.round(10 * S);
@@ -10906,17 +10907,22 @@ async function _mtCanvas(t){
   row('التاريخ', _mtD(t.created_at), 19, 700); row('استلمها', t.created_by || '', 19, 700);
   line(); center('الشروط والأحكام', 22, 900);
   (_mt.cfg.terms || []).forEach((s, i) => para((i + 1) + '. ' + s, 17, 600));
+  if(copy === 'نسخة المحل'){ y += Math.round(10 * S); para('أقرّ أنا الموقّع أدناه بتسليم المكنة بالحالة والمشتملات الموضّحة أعلاه، وبالموافقة على الشروط والأحكام.', 18, 800); }
   y += Math.round(24 * S); row('توقيع العميل: ____________', '', 20, 700);
   y += Math.round(20 * S); center('WE BRING YOU HAPPINESS', 18, 800); y += Math.round(30 * S);
   const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y / 8) * 8; out.getContext('2d').drawImage(cv, 0, 0); return out;
 }
+// 🧾 v942: نسختين — نسخة للعميل، ونسخة للمحل العميل يمضي عليها (العدد من الإعدادات)
 async function mtPrint(t){
   try{
+    const n = Math.min(3, Math.max(1, Number(_mt.cfg && _mt.cfg.receipt_copies) || 2));
+    const copies = n === 1 ? [''] : ['نسخة العميل', 'نسخة المحل'].concat(n > 2 ? ['نسخة المحل'] : []);
     if(typeof _uprActiveDriver !== 'undefined' && _uprActiveDriver !== 'browser' && typeof uprIsConnected === 'function' && uprIsConnected()){
-      const cv = await _mtCanvas(t); await uprWrite(_uprCanvasToRaster(cv)); toast('🖨️ اتطبع الإيصال', 'success'); return;
+      for(const cp of copies){ const cv = await _mtCanvas(t, cp); await uprWrite(_uprCanvasToRaster(cv)); }
+      toast('🖨️ اتطبع الإيصال (' + copies.length + ' نسخة)', 'success'); return;
     }
-    const cv = await _mtCanvas(t);
-    const html = `<!DOCTYPE html><html><head><style>@page{size:80mm auto;margin:0}body{margin:0}img{width:80mm}</style></head><body><img src="${cv.toDataURL('image/png')}"></body></html>`;
+    const imgs = []; for(const cp of copies) imgs.push((await _mtCanvas(t, cp)).toDataURL('image/png'));
+    const html = `<!DOCTYPE html><html><head><style>@page{size:80mm auto;margin:0}body{margin:0}img{width:80mm;display:block;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head><body>${imgs.map(u => `<img src="${u}">`).join('')}</body></html>`;
     if(typeof uprPrintBrowser === 'function') uprPrintBrowser(html); else { const w = window.open(''); w.document.write(html); w.document.close(); w.print(); }
   }catch(e){ toast('⚠️ الطباعة: ' + e.message, 'error', 5000); }
 }
