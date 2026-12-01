@@ -727,7 +727,6 @@ a{color:inherit;text-decoration:none}
       <button id="prayer-btn" onclick="prayerToggle()" style="display:none;border:none;
         border-radius:9px;padding:6px 13px;font-family:inherit;font-weight:800;font-size:13px;
         cursor:pointer;margin-inline-end:6px"></button>
-      <button class="topbar-logout" id="mt-btn" onclick="mtHome()" title="صيانة المكن" style="display:none;padding:4px 10px;font-size:14px">🔧</button>
       <button class="topbar-logout" id="team-btn" onclick="teamOpen()" title="شات الفريق" style="position:relative;padding:4px 10px;font-size:14px">👥<span id="team-n" style="display:none;position:absolute;top:-6px;left:-6px;background:#4f46e5;color:#fff;border-radius:99px;font-size:10px;font-weight:800;min-width:18px;height:18px;line-height:18px;padding:0 4px;font-family:Roboto,sans-serif">0</span></button>
       <span id="user-name">—</span>
       <button class="topbar-logout" onclick="toggleDarkMode()" id="theme-toggle-btn" title="تبديل الوضع الليلي" style="padding:4px 10px;font-size:14px">🌙</button>
@@ -1208,7 +1207,6 @@ a{color:inherit;text-decoration:none}
         <button class="pos-tb-btn" id="pos-talabat-toggle" onclick="posToggleTalabat()" title="وضع طلبات — تسعير بأسعار طلبات">🛵 وضع طلبات</button>
         <!-- 🆕 v138: خصم عميل طلبات برو — بيظهر في وضع طلبات وأيام الاتفاق بس -->
         <button class="pos-tb-btn" id="pos-tpro-toggle" onclick="posToggleTpro()" style="display:none" title="العميل مشترك في طلبات برو — طبّق الخصم">⭐ عميل برو</button>
-        <button class="pos-tb-btn" onclick="posAddService()" title="بند صيانة مكن — السعر بتكتبه">🔧 صيانة</button>
         <button class="pos-tb-btn" onclick="posShowCloseShiftModal()" title="اقفل الشيفت" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5">🔒 قفل الشيفت</button>
         <button class="pos-tb-btn icon-only" onclick="posForceRefresh()" title="حدّث المنتجات + ارفع البيعات المعلّقة">🔄</button>
         <button class="pos-tb-btn icon-only" onclick="posOpenPrinterSettings()" id="pos-printer-btn" title="إعداد الطابعة">🖨️</button>
@@ -2022,6 +2020,11 @@ a{color:inherit;text-decoration:none}
       <div>استلام طلبات</div>
       <span id="pickup-orders-badge" style="display:none;position:absolute;top:4px;right:4px;background:#ef4444;color:#fff;border-radius:99px;font-size:10px;font-weight:700;padding:2px 6px;min-width:18px;text-align:center">0</span>
     </div>
+    <!-- 🔧 v945: صيانة المكن — تحت بدل الزرار اللي فوق -->
+    <div class="nav-item" id="nav-mt" data-role="__mt" style="display:none">
+      <div class="nav-ico">🔧</div>
+      <div>صيانة</div>
+    </div>
     <!-- 🆕 v23: Store Manager tab -->
     <div class="nav-item" data-page="store-mgr" style="display:none" id="nav-store-mgr">
       <div class="nav-ico">👨‍💼</div>
@@ -2611,7 +2614,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v944';
+const STARS_BUILD = 'v945';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -2955,6 +2958,7 @@ async function doLogin(){
     localStorage.setItem('stars_token', TOKEN);
     localStorage.setItem('stars_user', JSON.stringify(USER));
     localStorage.setItem('stars_role', ROLE);
+    setTimeout(() => { try{ mtBoot(); }catch(_){} }, 1500);   // 🔧 v945
     
     console.log(`✅ Login OK: ${USER.username} (${ROLE}), source: ${r.source}`);
     
@@ -3119,6 +3123,7 @@ function showApp(){
 
   // وريّ/اخفي nav items حسب الـ role
   document.querySelectorAll('.nav-item').forEach(el => {
+    if(el.id === 'nav-mt') return;   // 🔧 v945: بيظهر من mtBoot حسب الصلاحية
     const itemRole = el.dataset.role;
     if(!itemRole || itemRole === ROLE){
       el.style.display = '';
@@ -10747,7 +10752,8 @@ function _c128Bars(text){ const codes = [104]; for(const ch of String(text)){ co
   let sum = 104; for(let i = 1; i < codes.length; i++) sum += codes[i] * i; codes.push(sum % 103); codes.push(106);
   const out = []; for(const cd of codes){ const p = _C128[cd]; for(let i = 0; i < p.length; i++) out.push(Number(p[i])); } return out; }
 async function mtBoot(){
-  try{ const r = await apiFetch('/api/mt/config'); if(r && r.ok){ _mt.cfg = r; const b = document.getElementById('mt-btn'); if(b) b.style.display = ''; } }catch(_){}
+  if(typeof TOKEN !== 'undefined' && !TOKEN) return;
+  try{ const r = await apiFetch('/api/mt/config'); if(r && r.ok){ _mt.cfg = r; const b = document.getElementById('nav-mt'); if(b) b.style.display = ''; } }catch(_){}
 }
 const _mtM = v => v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits:2 }) + ' ج';
 const _mtD = t => t ? new Date(t).toLocaleString('en-GB', { timeZone:'Africa/Cairo', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false }) : '';
@@ -10919,7 +10925,7 @@ async function mtPrint(t){
     if(typeof uprPrintBrowser === 'function') uprPrintBrowser(html); else { const w = window.open(''); w.document.write(html); w.document.close(); w.print(); }
   }catch(e){ toast('⚠️ الطباعة: ' + e.message, 'error', 5000); }
 }
-setTimeout(mtBoot, 6000);
+setTimeout(mtBoot, 6000); setInterval(() => { const b = document.getElementById('nav-mt'); if(b && b.style.display === 'none') mtBoot(); }, 60000);   // 🔧 v945: بعد الدخول كمان
 async function spDone(){
   const n = (_spData.prep || []).length;
   if(!confirm(n ? `خلصت التحضير؟\n${n} طلب لسه ماتجهّزش — هيتشالوا من عندك ويتجهّزوا من العبور.` : 'خلصت التحضير؟ أوردر برو هيعرف إنه يقدر يطبع طلبات المحل.')) return;
@@ -15649,6 +15655,7 @@ async function smgrDeletePromo(id, code, usageCount){
 // ===== BOTTOM NAV =====
 document.querySelectorAll('.nav-item').forEach(el => {
   el.addEventListener('click', () => {
+    if(el.id === 'nav-mt'){ mtHome(); return; }   // 🔧 v945
     const page = el.dataset.page;
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
     el.classList.add('active');
