@@ -734,6 +734,7 @@ a{color:inherit;text-decoration:none}
       <button id="prayer-btn" onclick="prayerToggle()" style="display:none;border:none;
         border-radius:9px;padding:6px 13px;font-family:inherit;font-weight:800;font-size:13px;
         cursor:pointer;margin-inline-end:6px"></button>
+      <button class="topbar-logout" id="team-btn" onclick="teamOpen()" title="شات الفريق" style="position:relative;padding:4px 10px;font-size:14px">👥<span id="team-n" style="display:none;position:absolute;top:-6px;left:-6px;background:#4f46e5;color:#fff;border-radius:99px;font-size:10px;font-weight:800;min-width:18px;height:18px;line-height:18px;padding:0 4px;font-family:Roboto,sans-serif">0</span></button>
       <span id="user-name">—</span>
       <button class="topbar-logout" onclick="toggleDarkMode()" id="theme-toggle-btn" title="تبديل الوضع الليلي" style="padding:4px 10px;font-size:14px">🌙</button>
       <button class="topbar-logout" onclick="logout()">خروج</button>
@@ -2616,7 +2617,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v938';
+const STARS_BUILD = 'v939';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10716,6 +10717,35 @@ function bcHtml(it){
   return c.length ? `<div style="font-size:10.5px;color:var(--muted);font-family:Roboto,monospace;direction:ltr;text-align:right;margin-top:2px;word-break:break-all">🏷️ ${c.map(x => escapeHtml(x)).join(' · ')}</div>` : '';
 }
 setTimeout(() => bcLoad(), 4000); setInterval(() => bcLoad(), 10 * 60 * 1000);
+// ═══ 👥 v939: شات الفريق — نفس صفحة أوردر برو (team/) بهوية ستارز ═══
+var _team = { n:0, open:false };
+function teamOpen(){
+  var ov = document.getElementById('team-ov');
+  if(!ov){
+    ov = document.createElement('div'); ov.id = 'team-ov';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:10050;background:#fff;display:flex';
+    ov.innerHTML = '<iframe id="team-if" src="../orderpro/team/?as=stars" style="border:none;width:100%;height:100%" allow="microphone; clipboard-write"></iframe>';
+    document.body.appendChild(ov);
+  } else ov.style.display = 'flex';
+  _team.open = true;
+}
+function teamClose(){ var ov = document.getElementById('team-ov'); if(ov) ov.style.display = 'none'; _team.open = false; teamPoll(); }
+function teamBadge(n){
+  var b = document.getElementById('team-n'); if(!b) return;
+  if(n > _team.n && !_team.open) playBeep(true);
+  _team.n = n; b.textContent = n > 99 ? '99+' : n; b.style.display = n ? '' : 'none';
+}
+async function teamPoll(){
+  if(!TOKEN || _team.open) return;
+  try{ var r = await apiFetch('/api/team/unread'); if(r && r.ok) teamBadge(r.unread); }catch(_){}
+}
+window.addEventListener('message', function(e){
+  var d = e.data || {};
+  if(d.type === 'team-close') teamClose();
+  else if(d.type === 'team-unread') teamBadge(d.n || 0);
+  else if(d.type === 'team-open-order' && d.id) toast('📦 طلب ' + String(d.id).replace(/^SH-/, ''), 'info', 3000);
+});
+setTimeout(teamPoll, 5000); setInterval(teamPoll, 20000);
 async function spDone(){
   const n = (_spData.prep || []).length;
   if(!confirm(n ? `خلصت التحضير؟\n${n} طلب لسه ماتجهّزش — هيتشالوا من عندك ويتجهّزوا من العبور.` : 'خلصت التحضير؟ أوردر برو هيعرف إنه يقدر يطبع طلبات المحل.')) return;
