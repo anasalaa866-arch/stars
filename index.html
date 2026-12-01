@@ -734,6 +734,7 @@ a{color:inherit;text-decoration:none}
       <button id="prayer-btn" onclick="prayerToggle()" style="display:none;border:none;
         border-radius:9px;padding:6px 13px;font-family:inherit;font-weight:800;font-size:13px;
         cursor:pointer;margin-inline-end:6px"></button>
+      <button class="topbar-logout" id="mt-btn" onclick="mtHome()" title="صيانة المكن" style="display:none;padding:4px 10px;font-size:14px">🔧</button>
       <button class="topbar-logout" id="team-btn" onclick="teamOpen()" title="شات الفريق" style="position:relative;padding:4px 10px;font-size:14px">👥<span id="team-n" style="display:none;position:absolute;top:-6px;left:-6px;background:#4f46e5;color:#fff;border-radius:99px;font-size:10px;font-weight:800;min-width:18px;height:18px;line-height:18px;padding:0 4px;font-family:Roboto,sans-serif">0</span></button>
       <span id="user-name">—</span>
       <button class="topbar-logout" onclick="toggleDarkMode()" id="theme-toggle-btn" title="تبديل الوضع الليلي" style="padding:4px 10px;font-size:14px">🌙</button>
@@ -2617,7 +2618,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v939';
+const STARS_BUILD = 'v940';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10746,6 +10747,180 @@ window.addEventListener('message', function(e){
   else if(d.type === 'team-open-order' && d.id) toast('📦 طلب ' + String(d.id).replace(/^SH-/, ''), 'info', 3000);
 });
 setTimeout(teamPoll, 5000); setInterval(teamPoll, 20000);
+// ═══ 🔧 v940: صيانة المكن في ستارز — الكاشير (الفرع) والمناديب اللي معاهم الصلاحية ═══
+var _mt = { cfg:null, list:[], cur:null };
+var _C128 = ['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
+function _c128Bars(text){ const codes = [104]; for(const ch of String(text)){ const v = ch.charCodeAt(0) - 32; codes.push(v >= 0 && v < 95 ? v : 0); }
+  let sum = 104; for(let i = 1; i < codes.length; i++) sum += codes[i] * i; codes.push(sum % 103); codes.push(106);
+  const out = []; for(const cd of codes){ const p = _C128[cd]; for(let i = 0; i < p.length; i++) out.push(Number(p[i])); } return out; }
+async function mtBoot(){
+  try{ const r = await apiFetch('/api/mt/config'); if(r && r.ok){ _mt.cfg = r; const b = document.getElementById('mt-btn'); if(b) b.style.display = ''; } }catch(_){}
+}
+const _mtM = v => v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits:2 }) + ' ج';
+const _mtD = t => t ? new Date(t).toLocaleString('en-GB', { timeZone:'Africa/Cairo', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false }) : '';
+function _mtOv(id, html){
+  document.getElementById(id)?.remove();
+  const ov = document.createElement('div'); ov.id = id;
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10040;display:flex;align-items:center;justify-content:center;padding:10px';
+  ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--text,#111);border-radius:14px;width:min(640px,100%);max-height:94vh;overflow:auto;padding:16px;font-family:Cairo,sans-serif">${html}</div>`;
+  ov.onclick = e => { if(e.target === ov) ov.remove(); };
+  document.body.appendChild(ov); return ov;
+}
+const _mtIn = 'width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--border,#ddd);border-radius:9px;font-family:Cairo;font-size:14px;background:var(--elev,#fff);color:inherit';
+async function mtHome(){
+  if(!_mt.cfg) await mtBoot(); if(!_mt.cfg) return toast('مالكش صلاحية الصيانة', 'error');
+  _mtOv('mt-home', `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="font-size:17px;flex:1">🔧 صيانة المكن</b>
+      <button onclick="mtNew()" style="padding:8px 14px;background:#16a34a;color:#fff;border:none;border-radius:9px;font-family:Cairo;font-weight:800">＋ استلام مكنة</button>
+      <button onclick="document.getElementById('mt-home').remove()" style="padding:8px 12px;border:1px solid #ddd;background:none;border-radius:9px">✕</button></div>
+    <input id="mt-q" style="${_mtIn}" placeholder="🔍 رقم التذكرة (اسكان) · الاسم · التليفون" onkeydown="if(event.key==='Enter')mtLoad()">
+    <div id="mt-list" style="margin-top:10px"></div>`);
+  setTimeout(() => document.getElementById('mt-q')?.focus(), 50);
+  mtLoad();
+}
+async function mtLoad(){
+  const box = document.getElementById('mt-list'); if(!box) return; box.innerHTML = '⏳';
+  const q = document.getElementById('mt-q').value.trim();
+  const r = await apiFetch('/api/mt/tickets?status=' + (q ? '' : 'open') + '&q=' + encodeURIComponent(q));
+  if(!r || r.error){ box.innerHTML = '❌ ' + escapeHtml(r?.error || ''); return; }
+  _mt.list = r.tickets;
+  if(q && r.tickets.length === 1) return mtView(r.tickets[0].id);
+  box.innerHTML = r.tickets.map(t => { const s = _mt.cfg.statuses[t.status] || { l:t.status, c:'#64748b' };
+    return `<div onclick="mtView(${t.id})" style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:9px 11px;margin-bottom:7px;cursor:pointer">
+      <div style="display:flex;gap:8px;align-items:center"><b style="font-family:Roboto">${escapeHtml(t.no)}</b><span style="background:${s.c}22;color:${s.c};border-radius:99px;padding:1px 8px;font-size:11.5px;font-weight:800">${escapeHtml(s.l)}</span>
+        <span style="margin-inline-start:auto;font-weight:800;color:${t.due ? '#dc2626' : '#16a34a'};font-family:Roboto">${t.refund ? 'يرجعله ' + _mtM(t.refund) : t.due != null ? 'الباقي ' + _mtM(t.due) : ''}</span></div>
+      <div style="font-size:13px">${escapeHtml(t.cust_name)} · <span style="font-family:Roboto">${escapeHtml(t.phone)}</span></div>
+      <div style="font-size:12px;opacity:.75">${escapeHtml(t.model)} — ${escapeHtml(t.problem)}</div></div>`; }).join('') || '<div style="text-align:center;opacity:.6;padding:20px">مفيش مكن</div>';
+}
+function mtNew(){
+  const c = _mt.cfg;
+  _mtOv('mt-new', `<b style="font-size:16px">🔧 استلام مكنة صيانة</b>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px">
+      <input id="mn-name" style="${_mtIn}" placeholder="اسم العميل *"><input id="mn-phone" style="${_mtIn};direction:ltr;text-align:right" inputmode="tel" placeholder="التليفون *">
+      <input id="mn-model" style="${_mtIn}" placeholder="نوع/موديل المكنة *"><input id="mn-serial" style="${_mtIn};direction:ltr;text-align:right" placeholder="السيريال (اختياري)"></div>
+    <textarea id="mn-problem" rows="2" style="${_mtIn};margin-top:7px" placeholder="المشكلة *"></textarea>
+    <textarea id="mn-cond" rows="2" style="${_mtIn};margin-top:7px" placeholder="حالة المكنة من برّه (خدوش / كسر …)"></textarea>
+    <div style="font-weight:800;font-size:13px;margin:9px 0 4px">جاي معاها</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px 16px">${c.accessories.map(a => `<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" class="mn-acc" value="${escapeHtml(a)}" style="width:18px;height:18px"> ${escapeHtml(a)}</label>`).join('')}</div>
+    <input id="mn-other" style="${_mtIn};margin-top:7px" placeholder="حاجات تانية جاية معاها">
+    <div style="font-weight:800;font-size:13px;margin:9px 0 4px">📷 صوّر المكنة ${c.photos_required ? '(إجباري)' : ''}</div>
+    <input id="mn-photos" type="file" accept="image/*" capture="environment" multiple>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px"><input id="mn-dep" type="number" min="0" style="${_mtIn}" placeholder="العربون (ج)">
+      <select id="mn-depm" style="${_mtIn}">${Object.entries(c.methods).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+    <div id="mn-err" style="display:none;margin-top:8px;background:#fee2e2;color:#991b1b;border-radius:8px;padding:7px 10px;font-size:13px"></div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button id="mn-go" onclick="mtCreate()" style="flex:1;padding:11px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-family:Cairo;font-weight:800;font-size:15px">💾 سجّل واطبع الإيصال</button>
+      <button onclick="document.getElementById('mt-new').remove()" style="padding:11px 16px;border:1px solid #ddd;background:none;border-radius:10px;font-family:Cairo">إلغاء</button></div>`);
+}
+const _mtB64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+function _mtShrink(f){ return new Promise((ok, no) => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1400 / Math.max(img.width, img.height)); const cv = document.createElement('canvas');
+  cv.width = img.width * k; cv.height = img.height * k; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); cv.toBlob(b => b ? ok(b) : no(new Error('صورة')), 'image/jpeg', .8); }; img.onerror = no; img.src = URL.createObjectURL(f); }); }
+async function mtCreate(){
+  const v = id => document.getElementById(id).value.trim(), err = m => { const e = document.getElementById('mn-err'); e.textContent = '❌ ' + m; e.style.display = ''; };
+  const files = [...document.getElementById('mn-photos').files];
+  if(_mt.cfg.photos_required && !files.length) return err('صوّر المكنة الأول');
+  const go = document.getElementById('mn-go'); go.disabled = true; go.textContent = '⏳ بيتسجّل…';
+  try{
+    const photos = []; for(const f of files.slice(0, 6)){ const b = f.size > 500000 ? await _mtShrink(f) : f; photos.push({ mime:'image/jpeg', data:await _mtB64(b) }); }
+    const dep = Number(v('mn-dep')) || 0;
+    const r = await apiFetch('/api/mt/tickets', 'POST', { cust_name:v('mn-name'), phone:v('mn-phone'), model:v('mn-model'), serial:v('mn-serial'), problem:v('mn-problem'),
+      condition:v('mn-cond'), acc:[...document.querySelectorAll('.mn-acc:checked')].map(x => x.value), other_acc:v('mn-other'), photos, deposit:dep ? { amount:dep, method:v('mn-depm') } : null });
+    if(!r || r.error) throw new Error(r?.error || 'مانفعش');
+    document.getElementById('mt-new').remove(); toast('✅ اتسجّلت ' + r.ticket.no, 'success', 4000);
+    _mt.cur = { ticket:r.ticket }; mtPrint(r.ticket); mtLoad();
+  }catch(e){ err(e.message); go.disabled = false; go.textContent = '💾 سجّل واطبع الإيصال'; }
+}
+async function mtView(id){
+  const r = await apiFetch('/api/mt/tickets/' + id); if(!r || r.error) return toast('❌ ' + (r?.error || ''), 'error');
+  _mt.cur = r; const t = r.ticket, s = _mt.cfg.statuses[t.status] || { l:t.status, c:'#64748b' };
+  const btn = (txt, fn, bg) => `<button onclick="${fn}" style="padding:9px 13px;background:${bg || '#4f46e5'};color:#fff;border:none;border-radius:9px;font-family:Cairo;font-weight:800">${txt}</button>`;
+  _mtOv('mt-view', `<div style="display:flex;align-items:center;gap:8px"><b style="font-size:19px;font-family:Roboto">${escapeHtml(t.no)}</b><span style="background:${s.c}22;color:${s.c};border-radius:99px;padding:2px 9px;font-size:12px;font-weight:800">${escapeHtml(s.l)}</span>
+      <button onclick="document.getElementById('mt-view').remove()" style="margin-inline-start:auto;padding:6px 11px;border:1px solid #ddd;background:none;border-radius:9px">✕</button></div>
+    <div style="margin-top:8px;font-size:14px;line-height:1.8"><b>${escapeHtml(t.cust_name)}</b> · <span style="font-family:Roboto">${escapeHtml(t.phone)}</span><br>
+      🔧 <b>${escapeHtml(t.model)}</b>${t.serial ? ' · <span style="font-family:Roboto">' + escapeHtml(t.serial) + '</span>' : ''}<br>المشكلة: ${escapeHtml(t.problem)}
+      ${t.condition ? '<br>الحالة الخارجية: ' + escapeHtml(t.condition) : ''}<br>جاي معاها: ${t.acc.length ? t.acc.map(escapeHtml).join('، ') : '—'}${t.other_acc ? '، ' + escapeHtml(t.other_acc) : ''}</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;font-weight:800;font-size:14px"><span>العربون: ${_mtM(t.deposit)}</span><span>سعر الصيانة: ${_mtM(t.price)}</span><span>اتدفع: ${_mtM(t.paid)}</span>
+      <span style="color:${t.due ? '#dc2626' : '#16a34a'}">الباقي: ${_mtM(t.due)}</span>${t.refund ? `<span style="color:#7c3aed">يرجعله: ${_mtM(t.refund)}</span>` : ''}</div>
+    <div style="display:flex;gap:7px;flex-wrap:wrap">
+      ${btn('🧾 اطبع الإيصال', 'mtPrint(_mt.cur.ticket)', '#0f766e')}
+      ${btn('💵 عربون / دفعة', `mtPay(${t.id})`, '#2563eb')}
+      ${t.status === 'received' ? btn('🚚 اتبعتت للعبور', `mtSt(${t.id},'at_obour')`, '#0ea5e9') : ''}
+      ${['ready', 'rejected', 'done', 'approved'].includes(t.status) ? btn('✅ اتسلّمت للعميل', `mtDeliver(${t.id})`, '#16a34a') : ''}
+    </div>
+    <div style="margin-top:10px;font-size:12px;opacity:.8">${(r.events || []).map(e => `<div>• ${e.status_l ? '<b>' + escapeHtml(e.status_l) + '</b> ' : ''}${escapeHtml(e.note || '')} — ${escapeHtml(e.by_name || '')} <span style="font-family:Roboto">${_mtD(e.at)}</span></div>`).join('')}</div>`);
+}
+async function mtSt(id, st, extra){
+  try{ const r = await apiFetch('/api/mt/tickets/' + id, 'PATCH', { status:st, ...(extra || {}) }); if(!r || r.error) throw new Error(r?.error || 'مانفعش');
+    toast('✅ ' + (_mt.cfg.statuses[st]?.l || ''), 'success'); mtView(id); mtLoad(); return r; }catch(e){ toast('❌ ' + e.message, 'error', 5000); }
+}
+async function mtDeliver(id){
+  const t = _mt.cur.ticket, b = {};
+  if(t.due > 0){ const m = await _mtAsk(`على العميل ${t.due} ج — اتدفعوا إزاي؟`); if(!m) return; b.pay = { amount:t.due, method:m }; }
+  if(t.refund > 0){ if(!confirm(`هيرجع للعميل ${t.refund} ج من العربون (كاش) — رجّعتهم؟`)) return; b.refund = { amount:t.refund, method:'cash' }; }
+  if(!confirm(`تسليم ${t.no} للعميل ${t.cust_name}؟`)) return;
+  mtSt(id, 'delivered', b);
+}
+function _mtAsk(title){ return new Promise(ok => {
+  const ov = _mtOv('mt-ask', `<b>${escapeHtml(title)}</b><div style="display:flex;gap:8px;margin-top:12px">${Object.entries(_mt.cfg.methods).map(([k, l]) => `<button data-m="${k}" style="flex:1;padding:12px;border:none;border-radius:10px;background:#4f46e5;color:#fff;font-family:Cairo;font-weight:800">${l}</button>`).join('')}</div>`);
+  ov.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { ov.remove(); ok(b.dataset.m); });
+  ov.onclick = e => { if(e.target === ov){ ov.remove(); ok(null); } };
+}); }
+async function mtPay(id){
+  const a = Number(prompt('المبلغ (ج)')); if(!(a > 0)) return;
+  const m = await _mtAsk(`${a} ج — الطريقة؟`); if(!m) return;
+  const kind = _mt.cur.ticket.price == null ? 'deposit' : 'payment';
+  const r = await apiFetch('/api/mt/tickets/' + id + '/pay', 'POST', { kind, amount:a, method:m });
+  if(!r || r.error) return toast('❌ ' + (r?.error || ''), 'error');
+  toast('✅ اتسجّل', 'success'); _mt.cur.ticket = r.ticket; mtPrint(r.ticket); mtView(id);
+}
+// 🧾 إيصال الصيانة — على الطابعة الحرارية (نفس مسار الريسيت)، والمتصفح احتياطي
+async function _mtCanvas(t){
+  const W = (typeof _uprPaperWidth !== 'undefined' && _uprPaperWidth === 58) ? 384 : 576, S = W / 576;
+  try{ await Promise.all(['400','700','800','900'].map(w => document.fonts.load(`${w} 20px Cairo`))); }catch(e){}
+  const F = (sz, wt) => `${wt || 700} ${Math.round(sz * S)}px Cairo, Tahoma, Arial, sans-serif`;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = 7000; const c = cv.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, cv.height); c.fillStyle = '#000'; c.strokeStyle = '#000'; c.textBaseline = 'top';
+  const M = Math.round(14 * S); let y = Math.round(10 * S);
+  const ar = s => /[؀-ۿ]/.test(String(s));
+  const text = (s, x, sz, wt, al) => { c.font = F(sz, wt); c.direction = ar(s) ? 'rtl' : 'ltr'; c.textAlign = al; c.fillText(String(s ?? ''), x, y); c.direction = 'ltr'; };
+  const center = (s, sz, wt, gap) => { text(s, W / 2, sz, wt, 'center'); y += Math.round(sz * S * 1.4) + (gap || 0); };
+  const row = (r, l, sz, wt) => { text(r, W - M, sz, wt, 'right'); text(l, M, sz, wt, 'left'); y += Math.round(sz * S * 1.45); };
+  const line = () => { c.lineWidth = 2; c.setLineDash([8 * S, 6 * S]); c.beginPath(); c.moveTo(M, y); c.lineTo(W - M, y); c.stroke(); c.setLineDash([]); y += Math.round(10 * S); };
+  const para = (s, sz, wt) => { c.font = F(sz, wt); const words = String(s || '').split(/\s+/), mx = W - 2 * M; let cur = '';
+    for(const w of words){ const tr = cur ? cur + ' ' + w : w; if(c.measureText(tr).width > mx && cur){ text(cur, W - M, sz, wt, 'right'); y += Math.round(sz * S * 1.4); cur = w; } else cur = tr; }
+    if(cur){ text(cur, W - M, sz, wt, 'right'); y += Math.round(sz * S * 1.4); } };
+  const logo = typeof CAFELAX_LOGO_B64 !== 'undefined' && typeof _uprLoadImg === 'function' ? await _uprLoadImg(CAFELAX_LOGO_B64).catch(() => null) : null;
+  if(logo){ const lw = Math.round(W * 0.5), lh = Math.round(logo.height * lw / logo.width); c.drawImage(logo, (W - lw) / 2, y, lw, lh); y += lh + Math.round(6 * S); } else center('CAFELAX', 46, 900);
+  center('إيصال استلام مكنة صيانة', 26, 900, 2);
+  center(t.no, 64, 900, 2);
+  const bars = _c128Bars(t.no), mod = Math.max(2, Math.floor((W - 2 * M) / (bars.reduce((a, b) => a + b, 0) + 20))), bw = bars.reduce((a, b) => a + b, 0) * mod, bh = Math.round(70 * S);
+  let x = Math.round((W - bw) / 2); bars.forEach((w, i) => { if(i % 2 === 0) c.fillRect(x, y, w * mod, bh); x += w * mod; }); y += bh + Math.round(10 * S);
+  line();
+  row('العميل', '', 18, 600); para(t.cust_name, 26, 900); row(t.phone, '', 22, 700);
+  row('المكنة', '', 18, 600); para(t.model + (t.serial ? ' · ' + t.serial : ''), 22, 800);
+  row('المشكلة', '', 18, 600); para(t.problem, 20, 700);
+  if(t.condition){ row('الحالة الخارجية', '', 18, 600); para(t.condition, 20, 700); }
+  row('جاي معاها', '', 18, 600); para((t.acc.length ? t.acc.join('، ') : '—') + (t.other_acc ? '، ' + t.other_acc : ''), 20, 700);
+  if(t.no_box) para('اتسلّمت بدون كرتونة — النقل على مسؤولية العميل في الشكل الخارجي', 19, 800);
+  line();
+  row('العربون', (t.deposit || 0) + ' EGP', 24, 900);
+  if(t.price != null){ row('سعر الصيانة', t.price + ' EGP', 22, 800); row('الباقي', t.due + ' EGP', 24, 900); }
+  row('التاريخ', _mtD(t.created_at), 19, 700); row('استلمها', t.created_by || '', 19, 700);
+  line(); center('الشروط والأحكام', 22, 900);
+  (_mt.cfg.terms || []).forEach((s, i) => para((i + 1) + '. ' + s, 17, 600));
+  y += Math.round(24 * S); row('توقيع العميل: ____________', '', 20, 700);
+  y += Math.round(20 * S); center('WE BRING YOU HAPPINESS', 18, 800); y += Math.round(30 * S);
+  const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y / 8) * 8; out.getContext('2d').drawImage(cv, 0, 0); return out;
+}
+async function mtPrint(t){
+  try{
+    if(typeof _uprActiveDriver !== 'undefined' && _uprActiveDriver !== 'browser' && typeof uprIsConnected === 'function' && uprIsConnected()){
+      const cv = await _mtCanvas(t); await uprWrite(_uprCanvasToRaster(cv)); toast('🖨️ اتطبع الإيصال', 'success'); return;
+    }
+    const cv = await _mtCanvas(t);
+    const html = `<!DOCTYPE html><html><head><style>@page{size:80mm auto;margin:0}body{margin:0}img{width:80mm}</style></head><body><img src="${cv.toDataURL('image/png')}"></body></html>`;
+    if(typeof uprPrintBrowser === 'function') uprPrintBrowser(html); else { const w = window.open(''); w.document.write(html); w.document.close(); w.print(); }
+  }catch(e){ toast('⚠️ الطباعة: ' + e.message, 'error', 5000); }
+}
+setTimeout(mtBoot, 6000);
 async function spDone(){
   const n = (_spData.prep || []).length;
   if(!confirm(n ? `خلصت التحضير؟\n${n} طلب لسه ماتجهّزش — هيتشالوا من عندك ويتجهّزوا من العبور.` : 'خلصت التحضير؟ أوردر برو هيعرف إنه يقدر يطبع طلبات المحل.')) return;
