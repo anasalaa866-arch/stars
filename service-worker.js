@@ -18,7 +18,7 @@
 //  على طول، والكاش بيشتغل وقت قطع النت بس. باقي الملفات cache-first
 //  مع تحديث في الخلفية. يعني مش هتحتاج تزوّد رقم نسخة مع كل رفعة.
 // ═══════════════════════════════════════════════════════════════════
-const CACHE = 'cafelax-stars-v269';
+const CACHE = 'cafelax-stars-v270';
 
 // ⚠️ كل المسارات نسبية: الصفحة متستضافة تحت /stars/ على GitHub Pages،
 //    والمسار المطلق '/...' بيروح على الروت ويرجع 404 — وده اللي كان
@@ -98,7 +98,8 @@ self.addEventListener('fetch', event => {
     const cached = await caches.match(req);
     const fetching = fetch(req).then(res => {
       if(res && res.status === 200 && res.type === 'basic'){
-        caches.open(CACHE).then(c => c.put(req, res.clone()).catch(()=>{}));
+        const copy = res.clone();   // لازم تتنسخ دلوقتي قبل ما الصفحة تقرا الرد
+        caches.open(CACHE).then(c => c.put(req, copy).catch(()=>{}));
       }
       return res;
     }).catch(() => cached);
