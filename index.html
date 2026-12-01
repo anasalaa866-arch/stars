@@ -2618,7 +2618,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v940';
+const STARS_BUILD = 'v941';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -12550,6 +12550,7 @@ function smgrRenderCurrentSession(cashierId, cashierName, data){
   (async function(){
     const el = document.getElementById('smgr-visa-check');
     if(!el) return;
+    if(data && data.session && data.session.id) return smgrVcRender('smgr-visa-check', cashierId, data.session.id); // 🧾 v941
     try{
       const from = new Date(sess.openedAt).toISOString();
       const to   = new Date().toISOString();
@@ -12579,6 +12580,35 @@ function smgrRenderCurrentSession(cashierId, cashierName, data){
       el.innerHTML = '<span style="color:#92400e">⚠️ ماقدرناش نراجع الفيزا دلوقتي</span>';
     }
   })();
+}
+
+// 🧾 v941: مقارنة Paymob الكاملة لمدير المحل — نفس اللي المحاسب بيشوفه في أوردر برو، على شيفت الكاشير ده لوحده
+async function smgrVcRender(elId, cashierId, sessionId){
+  const el = document.getElementById(elId); if(!el) return;
+  el.innerHTML = '⏳ بيراجع الفيزا مع Paymob…';
+  try{
+    const d = await apiFetch('/api/store-mgr/visa-check?cashierId=' + cashierId + '&sessionId=' + sessionId);
+    if(!d || d.error) throw new Error(d && d.error ? d.error : 'ماردّش');
+    const f = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits:2 });
+    const tm = t => t ? new Date(t).toLocaleTimeString('en-GB', { timeZone:'Africa/Cairo', hour:'2-digit', minute:'2-digit' }) : '';
+    const sh = x => x.shopify_order_name ? ' · #' + escapeHtml(String(x.shopify_order_name).replace('#', '')) : '';
+    const mm = d.amount_mismatch || { rows:[] }, dp = d.duplicates || { rows:[] }, ns = d.sales_without_event || { rows:[] }, ne = d.events_without_sale || { rows:[] };
+    const cc = d.recorded_cash_paid_card || { rows:[] };
+    if(!d.cashier.count && !ne.rows.length && !cc.rows.length){ el.innerHTML = '<span style="color:var(--muted)">💳 مفيش بيعات فيزا في الشيفت ده</span>'; return; }
+    const ok = d.clean && !dp.rows.length && !cc.rows.length, diff = d.difference;
+    let h = '<div style="font-weight:800;font-size:13px;color:' + (ok ? '#16a34a' : '#ef4444') + '">' + (ok ? '✅ الفيزا مظبوطة مع Paymob' : '⚠️ الفيزا فيها فرق مع Paymob — راجعها مع الكاشير قبل التأكيد') + '</div>'
+      + '<div style="font-size:11.5px;color:var(--muted);margin-top:3px;font-family:Roboto,Cairo,sans-serif">السيستم ' + f(d.cashier.total) + ' (' + d.cashier.count + ') · الماكينة ' + f(d.paymob.total) + ' (' + d.paymob.count + ') · الفرق <b style="color:' + (Math.abs(diff) < 1 ? '#16a34a' : '#ef4444') + '">' + (diff > 0 ? '+' : '') + f(diff) + '</b></div>';
+    const sec = (title, color, rows, fmt) => rows.length ? '<div style="margin-top:8px"><div style="font-weight:800;color:' + color + ';font-size:12px">' + title + ' (' + rows.length + ')</div>' + rows.map(x => '<div style="padding:3px 0;border-bottom:1px dashed var(--border);font-size:12px;color:var(--text)">' + fmt(x) + '</div>').join('') + '</div>' : '';
+    h += sec('💥 سحب مكرر على نفس الكارت', '#ef4444', dp.rows, x => '<b>' + f(x.amount) + '</b> · كارت ' + escapeHtml(x.pan || '') + ' · ' + tm(x.txn_at) + ' (اتسحبت قبلها ' + tm(x.twin_at) + ')');
+    h += sec('✏️ المبلغ على الماكينة غير المتسجّل', '#f59e0b', mm.rows, x => escapeHtml(x.sale_number) + sh(x) + ' · السيستم <b>' + f(x.amount) + '</b> ← الماكينة <b>' + f(x.event.amount) + '</b> · الفرق <b style="color:' + (x.diff > 0 ? '#16a34a' : '#ef4444') + '">' + (x.diff > 0 ? '+' : '') + f(x.diff) + '</b> ' + (x.diff > 0 ? '(غالباً الباقي اتدفع كاش أو عربون)' : '(اتسحب زيادة من العميل)') + ' · ' + tm(x.created_at));
+    h += sec('💵 متسجّلة كاش واتدفعت فيزا (الكاش ناقص بالمبلغ ده)', '#f59e0b', cc.rows, x => escapeHtml(x.sale_number) + sh(x) + ' · <b>' + f(x.amount) + '</b> ' + escapeHtml(x.method || '') + ' · الماكينة ' + tm(x.event && x.event.txn_at) + ' كارت ' + escapeHtml((x.event && x.event.pan) || ''));
+    h += sec('🧾 بيعة فيزا مالهاش عملية على الماكينة', '#ef4444', ns.rows, x => escapeHtml(x.sale_number) + sh(x) + ' · <b>' + f(x.amount) + '</b> · ' + tm(x.created_at) + (x.declined ? ' · <span style="color:#ef4444">الماكينة: ' + escapeHtml(x.declined.why) + '</span>' : ' · غالباً اتدفعت كاش'));
+    h += sec('💳 عملية على الماكينة مالهاش بيعة فيزا', '#a855f7', ne.rows, x => '<b>' + f(x.amount) + '</b> · كارت ' + escapeHtml(x.pan || '') + ' · ' + tm(x.txn_at) + ' · غالباً بيعة متسجّلة كاش أو عربون');
+    if(ne.rows.length && (d.other_cashiers || []).length) h += '<div style="margin-top:4px;font-size:11px;color:#a855f7">الماكينة مشتركة — كان شغال في نفس الوقت: ' + d.other_cashiers.map(escapeHtml).join('، ') + '، فالعمليات دي ممكن تبقى بتاعتهم</div>';
+    if(d.confirmed_manually && d.confirmed_manually.count) h += '<div style="margin-top:6px;font-size:11px;color:var(--muted)">✋ ' + d.confirmed_manually.count + ' عملية اتأكدت يدوي</div>';
+    el.style.cssText = 'margin:10px 0 14px;padding:10px 12px;border-radius:10px;border:1px solid ' + (ok ? '#16a34a' : '#ef4444') + ';background:' + (ok ? 'rgba(22,163,74,.08)' : 'rgba(239,68,68,.08)');
+    el.innerHTML = h;
+  }catch(e){ el.innerHTML = '<span style="color:#f59e0b">⚠️ ماقدرناش نراجع الفيزا مع Paymob دلوقتي: ' + escapeHtml(e.message) + '</span>'; }
 }
 
 // 🆕 v68: ─── الإقفال الإجباري للشيفت من المدير ───
@@ -14225,6 +14255,9 @@ async function smgrOpenSettlementForSession(cashierId, cashierName, sessionId){
       </div>
       <textarea id="smgr-settlement-notes" placeholder="ملاحظات (اختياري)..." style="width:100%;padding:10px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif;margin-bottom:14px;resize:vertical;min-height:60px"></textarea>
       
+      <!-- 🧾 v941: مقارنة Paymob الكاملة قبل تأكيد التصفية -->
+      <div id="smgr-vc-full" style="margin:10px 0 14px;font-size:12px;color:var(--muted)">⏳ بيراجع الفيزا مع Paymob…</div>
+
       <!-- 🆕 v78: زرار تفاصيل البيعات (نفس اللي في OrderPro) -->
       <button onclick="smgrViewPendingSessionSales(${cashierId}, ${r.pendingSession.id})" 
               style="width:100%;padding:12px;background:var(--bg);color:var(--gold);border:1px solid var(--gold);border-radius:10px;font-family:Cairo,sans-serif;font-weight:700;cursor:pointer;margin-bottom:10px;font-size:13px">
@@ -14238,6 +14271,7 @@ async function smgrOpenSettlementForSession(cashierId, cashierName, sessionId){
     `;
     
     $('smgr-settlement-content').innerHTML = html;
+    smgrVcRender('smgr-vc-full', cashierId, r.pendingSession.id);
     
     // trigger initial calc لتظهر الـ diffs لو الكاشير دخل قيم مختلفة عن expected
     smgrUpdateAllDiffs(expectedCash, expectedVisa, expectedInstapay);
