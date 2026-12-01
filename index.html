@@ -2618,7 +2618,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v942';
+const STARS_BUILD = 'v943';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -14262,6 +14262,7 @@ async function smgrOpenSettlementForSession(cashierId, cashierName, sessionId){
       <textarea id="smgr-settlement-notes" placeholder="ملاحظات (اختياري)..." style="width:100%;padding:10px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif;margin-bottom:14px;resize:vertical;min-height:60px"></textarea>
       
       <!-- 🧾 v941: مقارنة Paymob الكاملة قبل تأكيد التصفية -->
+      ${r.maintenance && r.maintenance.count ? `<div style="margin:10px 0;padding:10px 12px;border-radius:10px;border:1px solid var(--gold);background:var(--elev)"><div style="font-weight:800;font-size:12.5px;color:var(--gold)">🔧 دفعات صيانة اتحصّلت في الشيفت (${r.maintenance.count}) — داخلة في المتوقع</div>${r.maintenance.rows.map(x => `<div style="font-size:12px;padding:3px 0;border-bottom:1px dashed var(--border)">${escapeHtml(x.no)} · ${escapeHtml(x.cust_name || '')} · ${x.kind === 'deposit' ? 'عربون' : x.kind === 'refund' ? 'رجوع عربون' : 'دفع'} · <b style="font-family:Roboto">${x.amount}</b> ${x.method === 'cash' ? 'كاش' : x.method === 'visa' ? 'فيزا' : 'إنستاباي'}</div>`).join('')}</div>` : ''}
       <div id="smgr-vc-full" style="margin:10px 0 14px;font-size:12px;color:var(--muted)">⏳ بيراجع الفيزا مع Paymob…</div>
 
       <!-- 🆕 v78: زرار تفاصيل البيعات (نفس اللي في OrderPro) -->
