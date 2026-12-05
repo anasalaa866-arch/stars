@@ -1762,6 +1762,7 @@ a{color:inherit;text-decoration:none}
     
     <!-- Orders list -->
     <div style="padding:0 12px 80px;overflow-y:auto;max-height:calc(100vh - 220px)">
+      <div id="pickup-returns"></div>
       <div id="pickup-orders-list">
         <div style="text-align:center;padding:40px;color:var(--muted)">⏳ جاري التحميل...</div>
       </div>
@@ -2625,7 +2626,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v946';
+const STARS_BUILD = 'v947';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -11360,6 +11361,7 @@ async function pickupRefresh(){
     
     const r = await apiFetch(url);
     _pickupOrdersCache = r?.orders || [];
+    if(!search){ _pickupReturns = r?.returns || []; pickupReturnsRender(); }
     
     const _ns = _pickupOrdersCache.filter(o => o.needs_shipping).length;
     $('pickup-stats').textContent = `${_pickupOrdersCache.length - _ns} طلب جاهز` + (_ns ? ` · 🚚 ${_ns} محتاج شحن` : '');
@@ -11381,6 +11383,28 @@ function pickupOnSearch(value){
   }, 350);
 }
 
+// 🔙 v947: طلبات اتلغى تحضيرها في الفرع (العميل طلب شحن — هيتشحن من العبور) ← رجّع الأصناف للرف وأكد
+let _pickupReturns = [];
+function pickupReturnsRender(){
+  const box = $('pickup-returns'); if(!box) return;
+  if(!_pickupReturns.length){ box.innerHTML = ''; return; }
+  const items = o => { let L = o.line_items; try{ if(typeof L === 'string') L = JSON.parse(L); }catch(e){ L = []; }
+    return (Array.isArray(L) && L.length ? L.map(i => `${escapeHtml(i.title || i.name || '')}${i.variant_title && i.variant_title !== 'Default Title' ? ' — ' + escapeHtml(i.variant_title) : ''} × <b>${Number(i.quantity || i.qty || 1)}</b>`).join('<br>') : escapeHtml(o.items || '')); };
+  box.innerHTML = _pickupReturns.map(o => `<div style="border:2px solid #f59e0b;background:#fffbeb;border-radius:12px;padding:12px 14px;margin-bottom:12px">
+    <div style="background:#f59e0b;color:#fff;border-radius:8px;padding:6px 10px;font-weight:800;font-size:13px;text-align:center;margin-bottom:8px">🔙 اتلغى — رجّع الأصناف للرف (العميل طلب شحن من العبور)</div>
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+      <div><b style="color:#92400e">#${escapeHtml(String(o.id))}</b> · ${escapeHtml(o.name || '')}
+        <div style="font-size:12.5px;margin-top:6px;line-height:1.8;color:#451a03">${items(o)}</div></div>
+      <button onclick="pickupReturnDone('${escapeHtml(String(o.id))}', this)" style="background:#16a34a;color:#fff;border:0;border-radius:9px;padding:10px 16px;font-weight:800;cursor:pointer;font-family:inherit">✅ رجّعتها للرف</button>
+    </div></div>`).join('');
+}
+async function pickupReturnDone(id, btn){
+  if(!confirm('رجّعت كل أصناف الطلب ' + id + ' للرف؟')) return;
+  btn.disabled = true;
+  try{ await apiFetch('/api/cashier/sp-returns/' + encodeURIComponent(id) + '/done', 'POST');
+    _pickupReturns = _pickupReturns.filter(o => String(o.id) !== String(id)); pickupReturnsRender(); toast('✅ اتسجّل', 'success'); pickupCheckCount?.(); }
+  catch(e){ btn.disabled = false; toast('❌ ' + (e.message || 'فشل'), 'error'); }
+}
 function pickupRender(){
   const list = $('pickup-orders-list');
   if(!_pickupOrdersCache.length){
