@@ -2626,7 +2626,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v949';
+const STARS_BUILD = 'v950';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10807,6 +10807,7 @@ async function mtHome(){
 
       ${_mt.cfg.me?.can_intake === false ? '' : `<button onclick="mtNew()" style="padding:8px 14px;background:#16a34a;color:#fff;border:none;border-radius:9px;font-family:Cairo;font-weight:800">＋ استلام مكنة</button>`}
 
+      <button onclick="mtReqs()" style="padding:8px 12px;background:#2563eb;color:#fff;border:none;border-radius:9px;font-family:Cairo;font-weight:800">🌐 طلبات الموقع</button>
       <button onclick="document.getElementById('mt-home').remove()" style="padding:8px 12px;border:1px solid #ddd;background:none;border-radius:9px">✕</button></div>
 
     <input id="mt-q" style="${_mtIn}" placeholder="🔍 رقم التذكرة (اسكان) · الاسم · التليفون" onkeydown="if(event.key==='Enter')mtLoad()">
@@ -10849,13 +10850,14 @@ async function mtLoad(){
 
 function mtNew(){
 
-  const c = _mt.cfg;
+  const c = _mt.cfg; _mt.reqId = null; _mt.reqNote = '';
 
   _mtOv('mt-new', `<b style="font-size:16px">🔧 استلام مكنة صيانة</b>
+    <div id="mn-req" style="display:none;background:#eff6ff;color:#1e40af;border-radius:8px;padding:7px 10px;font-size:13px;margin-top:8px"></div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px">
 
-      <input id="mn-name" style="${_mtIn}" placeholder="اسم العميل *"><input id="mn-phone" style="${_mtIn};direction:ltr;text-align:right" inputmode="tel" placeholder="التليفون *">
+      <input id="mn-name" style="${_mtIn}" placeholder="اسم العميل *"><input id="mn-phone" style="${_mtIn};direction:ltr;text-align:right" inputmode="tel" placeholder="التليفون *" onchange="_mtReqByPhone(this.value)">
 
       <input id="mn-model" style="${_mtIn}" placeholder="نوع/موديل المكنة *"><input id="mn-serial" style="${_mtIn};direction:ltr;text-align:right" placeholder="السيريال (اختياري)"></div>
 
@@ -10909,7 +10911,8 @@ async function mtCreate(){
 
     const r = await apiFetch('/api/mt/tickets', 'POST', { cust_name:v('mn-name'), phone:v('mn-phone'), model:v('mn-model'), serial:v('mn-serial'), problem:v('mn-problem'),
 
-      condition:v('mn-cond'), acc:[...document.querySelectorAll('.mn-acc:checked')].map(x => x.value), other_acc:v('mn-other'), photos, deposit:dep ? { amount:dep, method:v('mn-depm') } : null });
+      condition:v('mn-cond'), acc:[...document.querySelectorAll('.mn-acc:checked')].map(x => x.value), other_acc:v('mn-other'), photos, deposit:dep ? { amount:dep, method:v('mn-depm') } : null,
+      request_id:_mt.reqId || null, notes:_mt.reqId ? (_mt.reqNote || '') : '' });
 
     if(!r || r.error) throw new Error(r?.error || 'مانفعش');
 
@@ -11002,6 +11005,34 @@ async function mtCostSave(id, kind){
     if(!r || r.error) throw new Error(r?.error || 'مانفعش');
     document.getElementById('mt-cost')?.remove(); toast('✅ اتسجّل', 'success'); mtView(id); }catch(e){ toast('❌ ' + e.message, 'error', 5000); }
 }
+// 🌐 v950: طلبات الصيانة من الموقع — العميل جاي يجيب المكنة ← «وصلت» بتفتح الاستلام متملي
+function _mtReqFill(rq){
+  const a = Object.fromEntries((rq.answers || []).map(x => [x.id, x.value])), set = (id, v) => { const e = document.getElementById(id); if(e && v && !e.value) e.value = v; };
+  set('mn-name', rq.name); set('mn-phone', rq.phone); set('mn-model', [a.brand, a.model].filter(Boolean).join(' ')); set('mn-serial', a.serial); set('mn-problem', a.problem);
+  _mt.reqNote = (rq.answers || []).filter(x => !['brand', 'model', 'serial', 'problem', 'place'].includes(x.id)).map(x => x.label + ': ' + x.value).join(' · ');
+  _mt.reqId = rq.id;
+  const b = document.getElementById('mn-req'); if(b){ b.style.display = ''; b.innerHTML = '🌐 من طلب الموقع <b style="font-family:Roboto">' + escapeHtml(rq.no) + '</b>' + (rq.photos?.length ? ` · ${rq.photos.length} صورة من العميل هتتنقل` : '') + '<br>صوّر المكنة برضه وانت بتستلمها.'; }
+}
+async function _mtReqByPhone(ph){
+  if(_mt.reqId || String(ph).replace(/\D/g, '').length < 10) return;
+  const r = await apiFetch('/api/mt/requests?status=open&phone=' + encodeURIComponent(ph)).catch(() => null);
+  const rq = r?.requests?.[0]; if(!rq) return; _mt.reqCand = rq;
+  const b = document.getElementById('mn-req'); if(!b) return;
+  b.style.display = ''; b.innerHTML = `🌐 العميل ده عامل طلب من الموقع <b style="font-family:Roboto">${escapeHtml(rq.no)}</b> — <a href="#" onclick="event.preventDefault();_mtReqFill(_mt.reqCand)">املا منه</a>`;
+}
+async function mtReqs(){
+  const r = await apiFetch('/api/mt/requests?status=open'); if(!r || r.error) return toast('❌ ' + (r?.error || ''), 'error');
+  _mt.rqs = r.requests || [];
+  _mtOv('mt-rq', `<div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px;flex:1">🌐 طلبات الموقع المفتوحة</b><button onclick="document.getElementById('mt-rq').remove()" style="padding:6px 11px;border:1px solid #ddd;background:none;border-radius:9px">✕</button></div>
+    ${_mt.rqs.length ? _mt.rqs.map(q => `<div style="border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:9px;margin-top:8px;font-size:13.5px;line-height:1.7">
+      <b style="font-family:Roboto">${escapeHtml(q.no)}</b> · <b>${escapeHtml(q.name || '')}</b> · <span style="font-family:Roboto">${escapeHtml(q.phone || '')}</span>
+      <span style="background:${q.status_c}22;color:${q.status_c};border-radius:99px;padding:1px 8px;font-size:11.5px;font-weight:800">${escapeHtml(q.status_l)}</span><br>
+      📍 ${escapeHtml(q.place_name || '—')}${q.expected_at ? ' · 📅 <span style="font-family:Roboto">' + q.expected_at + '</span>' : ''}<br>
+      ${(q.answers || []).filter(x => x.id !== 'place').map(x => escapeHtml(x.label) + ': ' + escapeHtml(x.value)).join('<br>')}
+      ${_mt.cfg.me?.can_intake === false ? '' : `<div style="margin-top:6px"><button onclick="mtReqArrived(${q.id})" style="padding:8px 12px;background:#16a34a;color:#fff;border:none;border-radius:9px;font-family:Cairo;font-weight:800">📥 وصلت — استلام</button></div>`}</div>`).join('')
+      : '<div style="padding:24px;text-align:center;opacity:.6">مفيش طلبات مفتوحة</div>'}`);
+}
+function mtReqArrived(id){ const q = (_mt.rqs || []).find(x => x.id === id); if(!q) return; document.getElementById('mt-rq')?.remove(); mtNew(); _mtReqFill(q); }
 function mtQuote(id){
   const t = _mt.cur?.ticket || {};
   _mtOv('mt-quote', `<b style="font-size:16px">💰 التكلفة والسعر — ${escapeHtml(t.no || '')}</b>
