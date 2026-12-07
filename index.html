@@ -2626,7 +2626,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v947';
+const STARS_BUILD = 'v948';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10941,13 +10941,17 @@ async function mtView(id){
 
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;font-weight:800;font-size:14px"><span>العربون: ${_mtM(t.deposit)}</span><span>سعر الصيانة: ${_mtM(t.price)}</span><span>اتدفع: ${_mtM(t.paid)}</span>
 
-      <span style="color:${t.due ? '#dc2626' : '#16a34a'}">الباقي: ${_mtM(t.due)}</span>${t.refund ? `<span style="color:#7c3aed">يرجعله: ${_mtM(t.refund)}</span>` : ''}</div>
+      <span style="color:${t.due ? '#dc2626' : '#16a34a'}">الباقي: ${_mtM(t.due)}</span>${t.refund ? `<span style="color:#7c3aed">يرجعله: ${_mtM(t.refund)}</span>` : ''}
+      ${_mt.cfg.me?.quote ? `<span style="color:#b45309">التكلفة علينا: ${_mtM(t.cost)}</span>` : ''}</div>
+    ${(r.photos || []).length ? `<div id="mt-ph" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${r.photos.map(p => `<img data-ph="${p}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;background:#eee;cursor:pointer" onclick="mtPhotoOpen(this)">`).join('')}</div>` : ''}
 
     <div style="display:flex;gap:7px;flex-wrap:wrap">
 
       ${btn('🧾 اطبع الإيصال', 'mtPrint(_mt.cur.ticket)', '#0f766e')}
 
       ${btn('💵 عربون / دفعة', `mtPay(${t.id})`, '#2563eb')}
+      ${_mt.cfg.me?.quote ? btn('💰 التكلفة والسعر', `mtQuote(${t.id})`, '#b45309') : ''}
+      <label style="padding:9px 13px;background:#475569;color:#fff;border-radius:9px;font-family:Cairo;font-weight:800;cursor:pointer">📷 زوّد صور<input type="file" accept="image/*" capture="environment" multiple style="display:none" onchange="mtAddPhotos(${t.id}, this)"></label>
 
       ${t.status === 'received' ? btn('🚚 اتبعتت للعبور', `mtSt(${t.id},'at_obour')`, '#0ea5e9') : ''}
 
@@ -10955,10 +10959,41 @@ async function mtView(id){
 
     </div>
 
-    <div style="margin-top:10px;font-size:12px;opacity:.8">${(r.events || []).map(e => `<div>• ${e.status_l ? '<b>' + escapeHtml(e.status_l) + '</b> ' : ''}${escapeHtml(e.note || '')} — ${escapeHtml(e.by_name || '')} <span style="font-family:Roboto">${_mtD(e.at)}</span></div>`).join('')}</div>`);
+    <div style="margin-top:10px;font-size:12px;opacity:.8">${(r.events || []).map(e => `<div>• ${e.status_l ? '<b>' + escapeHtml(e.status_l) + '</b> ' : ''}${escapeHtml(e.note || '')} — ${escapeHtml(e.by_name || '')} <span style="font-family:Roboto">${_mtD(e.at)}</span></div>`).join('')}</div>`); _mtLoadPhotos();
 
 }
 
+// 📷 v947b: صور التذكرة (بتتجاب بالتوكن) + زيادة صور + 💰 التكلفة علينا والسعر النهائي (مندوب الصيانة)
+async function _mtLoadPhotos(){
+  for(const im of document.querySelectorAll('#mt-ph img[data-ph]')){
+    try{ const r = await fetch(API_URL.replace(/\/$/, '') + '/api/mt/media/' + im.dataset.ph, { headers:{ Authorization:'Bearer ' + TOKEN } });
+      if(r.ok) im.src = URL.createObjectURL(await r.blob()); }catch(_){}
+  }
+}
+function mtPhotoOpen(im){ if(!im.src) return; const w = window.open(); if(w) w.document.write(`<img src="${im.src}" style="max-width:100%">`); }
+async function mtAddPhotos(id, inp){
+  const files = [...inp.files].slice(0, 6); if(!files.length) return;
+  toast('⏳ بيرفع الصور...', 'info');
+  let n = 0;
+  for(const f of files){ try{ const b = f.size > 500000 ? await _mtShrink(f) : f;
+    const r = await apiFetch('/api/mt/tickets/' + id + '/photos', 'POST', { mime:'image/jpeg', data:await _mtB64(b) }); if(r && r.ok) n++; }catch(_){} }
+  toast(n ? `✅ اترفع ${n} صورة` : '❌ الصور مااترفعتش', n ? 'success' : 'error'); mtView(id);
+}
+function mtQuote(id){
+  const t = _mt.cur?.ticket || {};
+  _mtOv('mt-quote', `<b style="font-size:16px">💰 التكلفة والسعر — ${escapeHtml(t.no || '')}</b>
+    <label style="display:block;margin-top:10px;font-size:13px;font-weight:700">التكلفة علينا (ج)<input id="mq-cost" type="number" min="0" inputmode="decimal" value="${t.cost ?? ''}" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;font-size:16px;font-family:Roboto"></label>
+    <label style="display:block;margin-top:8px;font-size:13px;font-weight:700">السعر النهائي للعميل (ج)<input id="mq-price" type="number" min="0" inputmode="decimal" value="${t.price ?? ''}" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;font-size:16px;font-family:Roboto"></label>
+    <div style="font-size:12px;opacity:.75;margin-top:6px">السعر ده هو الإجمالي اللي العميل هيدفعه، والعربون بيتخصم منه.</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button onclick="mtQuoteSave(${id})" style="flex:1;padding:11px;background:#16a34a;color:#fff;border:none;border-radius:9px;font-family:Cairo;font-weight:800">حفظ</button>
+      <button onclick="document.getElementById('mt-quote').remove()" style="padding:11px 16px;border:1px solid #ddd;background:none;border-radius:9px;font-family:Cairo">إلغاء</button></div>`);
+}
+async function mtQuoteSave(id){
+  const c = document.getElementById('mq-cost').value, p = document.getElementById('mq-price').value;
+  try{ const r = await apiFetch('/api/mt/tickets/' + id, 'PATCH', { cost:c === '' ? null : Number(c), price:p === '' ? null : Number(p) });
+    if(!r || r.error) throw new Error(r?.error || 'مانفعش');
+    document.getElementById('mt-quote')?.remove(); toast('✅ اتحفظ', 'success'); mtView(id); mtLoad(); }catch(e){ toast('❌ ' + e.message, 'error', 5000); }
+}
 async function mtSt(id, st, extra){
 
   try{ const r = await apiFetch('/api/mt/tickets/' + id, 'PATCH', { status:st, ...(extra || {}) }); if(!r || r.error) throw new Error(r?.error || 'مانفعش');
