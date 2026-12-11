@@ -1286,6 +1286,7 @@ a{color:inherit;text-decoration:none}
               </div>
               <button onclick="posClearCustomer()" style="background:transparent;border:none;color:#dc2626;cursor:pointer;font-size:18px;font-family:inherit">×</button>
             </div>
+            <div id="pos-loy" style="display:none;margin-top:6px;padding:7px 9px;border-radius:8px;background:rgba(124,58,237,.10);border:1px solid rgba(124,58,237,.35);font-size:12px"></div>
           </div>
         </div>
         
@@ -2626,7 +2627,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v950';
+const STARS_BUILD = 'v951';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -7249,14 +7250,54 @@ function posSelectCustomer(customer){
   $('pos-customer-phone').textContent = customer.phone;
   posCloseCustomer();
   toast('✅ تم اختيار العميل', 'success');
+  posLoyLoad(customer.phone);   // 💳 v951 رصيد كافيلاكس
   // 🆕 v100: لو كان تسجيل عميل قبل دفع طلبات → كمّل لنافذة الدفع
   if(wasPending){
     setTimeout(() => posOpenTalabatPay(), 200);
   }
 }
 
+// ═══ 💳 v951: رصيد كافيلاكس (الولاء) ═══
+async function posLoyLoad(phone){
+  const el = $('pos-loy'); if(!el) return;
+  if(!phone || !_posIsOnline){ el.style.display = 'none'; return; }
+  el.style.display = 'block'; el.innerHTML = '💳 …';
+  try{
+    const r = await apiFetch('/api/pos/loy?phone=' + encodeURIComponent(phone));
+    if(!r || r.error){ el.style.display = 'none'; return; }
+    const E = n => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US') + ' ج';
+    if(!r.member){
+      el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>💳 مش مشترك في رصيد كافيلاكس — اعرض عليه البرنامج</span>
+        <button class="btn-primary" style="padding:4px 10px;font-size:12px" onclick="posLoyJoin('${escapeHtml(r.phone)}')">🙋 اشتراك</button></div>`;
+      return;
+    }
+    const k = r.active_code;
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+        <span>💳 رصيده <b style="font-family:Roboto,sans-serif">${E(r.balance)}</b>${r.next_expiry ? ` <span style="color:var(--muted)">· ${E(r.next_expiry.amount)} بتنتهي ${new Date(r.next_expiry.at).toLocaleDateString('en-GB', { timeZone:'Africa/Cairo' })}</span>` : ''}</span>
+        ${k ? `<button class="btn-primary" style="padding:4px 10px;font-size:12px" onclick="posLoyUse('${escapeHtml(k.code)}')">🎟️ استخدم ${escapeHtml(k.code)} (${E(k.amount)})</button>`
+            : r.can_redeem ? `<button class="btn-primary" style="padding:4px 10px;font-size:12px" onclick="posLoyRedeem('${escapeHtml(r.phone)}', ${Number(r.balance) || 0})">🎟️ طلّع كود بالرصيد</button>`
+            : `<span style="color:var(--muted)">أقل رصيد للكود ${E(r.min_redeem)}</span>`}</div>`;
+  }catch(e){ el.style.display = 'none'; }
+}
+async function posLoyJoin(phone){
+  const r = await apiFetch('/api/pos/loy/join', 'POST', { phone, name: _posCustomer?.name || '' });
+  if(!r || r.error) return toast('❌ ' + (r?.error || 'فشل'), 'error');
+  toast('✅ اشترك في رصيد كافيلاكس — الرصيد بيتحسب من البيعة دي', 'success'); posLoyLoad(phone);
+}
+async function posLoyRedeem(phone, bal){
+  if(!confirm(`هيطلع كود بكل الرصيد (${bal} ج) يتستخدم مرة واحدة. لو العميل مااستخدموش في مدته الرصيد بيروح. نكمل؟`)) return;
+  const r = await apiFetch('/api/pos/loy/redeem', 'POST', { phone });
+  if(!r || r.error) return toast('❌ ' + (r?.error || 'فشل'), 'error');
+  toast('🎟️ الكود ' + r.code + ' بـ ' + r.amount + ' ج — اتبعت للعميل على واتساب', 'success', 6000); posLoyLoad(phone);
+}
+function posLoyUse(code){
+  posOpenPromo();
+  setTimeout(() => { const i = $('pos-promo-input'); if(i){ i.value = code; posApplyPromo(); } }, 150);
+}
+
 function posClearCustomer(){
   _posCustomer = null;
+  { const l = $('pos-loy'); if(l){ l.style.display = 'none'; l.innerHTML = ''; } }
   $('pos-customer-display').style.display = 'none';
 }
 
