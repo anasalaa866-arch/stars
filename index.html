@@ -2627,7 +2627,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v952';
+const STARS_BUILD = 'v953';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -6615,6 +6615,10 @@ function setupPosScanInput(){
           posAddToCart(found.variant_id);
           inp.value = '';
           posRenderProducts();
+        } else if(/^[A-Z]{2,8}-[A-Z0-9]{4,}$/i.test(val)){
+          // 💳 v953: QR كود النقط من كارت الـ Wallet → يتطبّق كود خصم
+          inp.value = ''; posRenderProducts();
+          posLoyUse(val.toUpperCase());
         } else {
           toast('❌ منتج مش موجود', 'error');
           try { if(navigator.vibrate) navigator.vibrate([100,50,100]); } catch(e){}
