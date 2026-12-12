@@ -2627,7 +2627,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v955';
+const STARS_BUILD = 'v956';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -10861,7 +10861,7 @@ async function mtHome(){
 
       ${_mt.cfg.me?.can_intake === false ? '' : `<button onclick="mtNew()" style="padding:8px 14px;background:#16a34a;color:#fff;border:none;border-radius:9px;font-family:Cairo;font-weight:800">＋ استلام مكنة</button>`}
 
-      <button onclick="mtReqs()" style="padding:8px 12px;background:#2563eb;color:#fff;border:none;border-radius:9px;font-family:Cairo;font-weight:800">🌐 طلبات الموقع</button>
+      ${_mt.cfg.me?.can_reqs ? `<button onclick="mtReqs()" style="padding:8px 12px;background:#2563eb;color:#fff;border:none;border-radius:9px;font-family:Cairo;font-weight:800">🌐 طلبات الموقع <span id="mt-rq-n" style="display:none;background:#dc2626;border-radius:99px;padding:0 7px;font-family:Roboto"></span></button>` : ''}
       <button onclick="document.getElementById('mt-home').remove()" style="padding:8px 12px;border:1px solid #ddd;background:none;border-radius:9px">✕</button></div>
 
     <input id="mt-q" style="${_mtIn}" placeholder="🔍 رقم التذكرة (اسكان) · الاسم · التليفون" onkeydown="if(event.key==='Enter')mtLoad()">
@@ -10871,6 +10871,7 @@ async function mtHome(){
   setTimeout(() => document.getElementById('mt-q')?.focus(), 50);
 
   mtLoad();
+  if(_mt.cfg.me?.can_reqs) apiFetch('/api/mt/requests?status=new').then(r => { const n = r?.counts?.new || 0, b = document.getElementById('mt-rq-n'); if(b && n){ b.textContent = n; b.style.display = ''; } }).catch(() => {});   // 🌐 v956
 
 }
 
