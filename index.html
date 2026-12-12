@@ -2627,7 +2627,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v953';
+const STARS_BUILD = 'v954';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -7280,8 +7280,17 @@ async function posLoyLoad(phone){
         <span>💳 نقاطه <b style="font-family:Roboto,sans-serif">${Math.round(r.points ?? (r.balance * 100)).toLocaleString('en-US')}</b> <span style="color:var(--muted)">(${E(r.balance)})</span>${r.next_expiry ? ` <span style="color:var(--muted)">· ${E(r.next_expiry.amount)} بتنتهي ${new Date(r.next_expiry.at).toLocaleDateString('en-GB', { timeZone:'Africa/Cairo' })}</span>` : ''}</span>
         ${k ? `<button class="btn-primary" style="padding:4px 10px;font-size:12px" onclick="posLoyUse('${escapeHtml(k.code)}')">🎟️ استخدم ${escapeHtml(k.code)} (${E(k.amount)})</button>`
             : r.can_redeem ? `<button class="btn-primary" style="padding:4px 10px;font-size:12px" onclick="posLoyRedeem('${escapeHtml(r.phone)}', ${Number(r.balance) || 0})">🎟️ طلّع كود بالرصيد</button>`
-            : `<span style="color:var(--muted)">أقل رصيد للكود ${E(r.min_redeem)}</span>`}</div>`;
+            : `<span style="color:var(--muted)">أقل رصيد للكود ${E(r.min_redeem)}</span>`}</div>
+      <div style="margin-top:4px;font-size:12px">${r.birthday ? `🎂 عيد ميلاده <b style="font-family:Roboto,sans-serif">${r.birthday.d}/${r.birthday.m}</b>`
+        : `🎂 اسأله عن عيد ميلاده: <input id="pos-bd-d" type="number" min="1" max="31" placeholder="يوم" style="width:52px;padding:2px 4px;font-family:Roboto"> <input id="pos-bd-m" type="number" min="1" max="12" placeholder="شهر" style="width:52px;padding:2px 4px;font-family:Roboto"> <button class="btn-primary" style="padding:2px 8px;font-size:11px" onclick="posLoyBday('${escapeHtml(r.phone)}')">حفظ</button>`}</div>`;
   }catch(e){ el.style.display = 'none'; }
+}
+async function posLoyBday(phone){   // 🎂 v954
+  const d = Number($('pos-bd-d')?.value), m = Number($('pos-bd-m')?.value);
+  if(!d || !m) return toast('❌ اكتب اليوم والشهر', 'error');
+  const r = await apiFetch('/api/pos/loy/birthday', 'POST', { phone, day: d, month: m });
+  if(!r || r.error) return toast('❌ ' + ({ bad_date:'تاريخ غلط', birthday_locked:'متسجل قبل كده', join:'مش مشترك' }[r?.error] || r?.error || 'فشل'), 'error');
+  toast('🎂 اتحفظ', 'success'); posLoyLoad(phone);
 }
 async function posLoyJoin(phone){
   const r = await apiFetch('/api/pos/loy/join', 'POST', { phone, name: _posCustomer?.name || '' });
