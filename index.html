@@ -1764,7 +1764,8 @@ a{color:inherit;text-decoration:none}
     <!-- Orders list -->
     <div style="padding:0 12px 80px;overflow-y:auto;max-height:calc(100vh - 220px)">
       <div id="pickup-returns"></div>
-      <div id="pickup-orders-list">
+      <div id="pk-bulk-bar" style="display:none;position:sticky;top:0;z-index:5;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--border)"></div>
+    <div id="pickup-orders-list">
         <div style="text-align:center;padding:40px;color:var(--muted)">⏳ جاري التحميل...</div>
       </div>
     </div>
@@ -2627,7 +2628,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v957';
+const STARS_BUILD = 'v958';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -11555,8 +11556,41 @@ async function pickupReturnDone(id, btn){
     _pickupReturns = _pickupReturns.filter(o => String(o.id) !== String(id)); pickupReturnsRender(); toast('✅ اتسجّل', 'success'); pickupCheckCount?.(); }
   catch(e){ btn.disabled = false; toast('❌ ' + (e.message || 'فشل'), 'error'); }
 }
+// ☑️ v958: اختيار متعدد — بلّغ كذا عميل إن طلبهم جاهز مرة واحدة
+let _pkSel = new Set();
+const _pkCanNotify = o => !!(o && o.phone && !o.needs_shipping && !o.sp_ready_at && !(o.sp_routed && !o.sp_prepared_at));
+function pkToggle(id, on){ on ? _pkSel.add(String(id)) : _pkSel.delete(String(id)); pkBarRender(); }
+function pkAll(on){ _pickupOrdersCache.filter(_pkCanNotify).forEach(o => on ? _pkSel.add(String(o.id)) : _pkSel.delete(String(o.id))); pickupRender(); }
+function pkBarRender(){
+  const bar = $('pk-bulk-bar'); if(!bar) return;
+  const can = _pickupOrdersCache.filter(_pkCanNotify);
+  const ids = new Set(can.map(o => String(o.id))); for(const id of [..._pkSel]) if(!ids.has(id)) _pkSel.delete(id);
+  if(!can.length){ bar.style.display = 'none'; return; }
+  const n = _pkSel.size, all = n && n === can.length;
+  bar.style.display = 'flex';
+  bar.innerHTML = `<label style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;cursor:pointer">
+      <input type="checkbox" ${all?'checked':''} onchange="pkAll(this.checked)" style="width:20px;height:20px;accent-color:#25D366">اختار الكل <span style="color:var(--muted);font-weight:400;font-family:Roboto">(${can.length})</span></label>
+    <button onclick="pkBulkNotify(this)" ${n?'':'disabled'} style="padding:9px 14px;background:${n?'#25D366':'var(--border)'};color:#fff;border:none;border-radius:8px;font-family:Cairo,sans-serif;font-weight:800;font-size:13px;cursor:${n?'pointer':'not-allowed'}">📣 بلّغ المحددين <span style="font-family:Roboto">(${n})</span></button>`;
+}
+async function pkBulkNotify(btn){
+  const ids = [..._pkSel]; if(!ids.length) return;
+  if(!confirm(`تبعت لـ ${ids.length} عميل إن طلبهم جاهز؟ (كل عميل بتتبعتله مرة واحدة بس)`)) return;
+  if(btn){ btn.disabled = true; }
+  let ok = 0; const bad = [];
+  for(let i = 0; i < ids.length; i++){
+    if(btn) btn.textContent = `⏳ ${i + 1}/${ids.length}`;
+    const id = ids[i];
+    const r = await apiFetch(`/api/cashier/sp/${encodeURIComponent(id)}/notify`, 'POST', {});
+    if(r?.ok || r?.already){ ok++; _pkSel.delete(id); const o = _pickupOrdersCache.find(x => String(x.id) === id); if(o && !o.sp_ready_at) o.sp_ready_at = new Date().toISOString(); }
+    else bad.push('#' + id + (r?.error ? ' (' + r.error + ')' : ''));
+  }
+  pickupRender(); pickupRefresh(true);
+  if(!bad.length) toast(`📣 اتبلّغ ${ok} عميل`, 'success', 5000);
+  else toast(`📣 اتبلّغ ${ok} — ماوصلش ${bad.length}: ${bad.join('، ')} — افتح الطلب وابعت بإيدك`, 'error', 9000);
+}
 function pickupRender(){
   const list = $('pickup-orders-list');
+  setTimeout(pkBarRender, 0);
   if(!_pickupOrdersCache.length){
     list.innerHTML = `<div style="text-align:center;padding:60px 20px;color:var(--muted)">
       <div style="font-size:48px;margin-bottom:12px">📭</div>
@@ -11599,7 +11633,7 @@ function pickupRender(){
     return `<div onclick="pickupOpenDeliverModal(${JSON.stringify(o.id).replace(/"/g, '&quot;')})" 
                  style="background:var(--elev);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;cursor:pointer;transition:transform .1s">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
-        <div style="font-weight:800;font-size:15px;color:var(--gold);font-family:Roboto,sans-serif">${escapeHtml(orderNum)}</div>
+        <div style="display:flex;align-items:center;gap:8px">${_pkCanNotify(o) ? `<input type="checkbox" ${_pkSel.has(String(o.id))?'checked':''} onclick="event.stopPropagation();pkToggle(${JSON.stringify(String(o.id)).replace(/"/g,'&quot;')}, this.checked)" style="width:22px;height:22px;accent-color:#25D366;cursor:pointer">` : ''}<div style="font-weight:800;font-size:15px;color:var(--gold);font-family:Roboto,sans-serif">${escapeHtml(orderNum)}</div></div>
         ${paidBadge}
       </div>
       <div style="font-weight:700;font-size:14px;margin-bottom:4px">${escapeHtml(o.name || '—')}</div>
