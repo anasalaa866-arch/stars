@@ -2627,7 +2627,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v956';
+const STARS_BUILD = 'v957';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -11269,7 +11269,7 @@ async function spDone(){
   const r = await apiFetch('/api/cashier/sp/done', 'POST', {});
   if(!r || r.error){ toast('❌ ' + (r?.error || 'مفيش رد'), 'error', 6000); return; }
   toast(r.released ? `✅ تمام — ${r.released} طلب راحوا للعبور` : '✅ تمام — العبور اتبلّغ', 'success', 5000);
-  spPoll(); if(document.getElementById('page-pickup-orders')?.classList.contains('active')) pickupRefresh();
+  spPoll(); if(document.getElementById('page-pickup-orders')?.classList.contains('active')) pickupRefresh(true);
 }
 async function spPrepared(orderId, btn){
   if(!confirm(`جهّزت طلب #${orderId}؟\nهيتعمله Fulfil من تريفيوم على شوبيفاي، والعميل هيوصله «طلبك جاهز».`)) return;
@@ -11277,7 +11277,8 @@ async function spPrepared(orderId, btn){
   const r = await apiFetch(`/api/cashier/sp/${encodeURIComponent(orderId)}/prepared`, 'POST', {});
   if(!r || r.error){ toast('❌ ' + (r?.error || 'مفيش رد'), 'error', 6000); if(btn){ btn.disabled = false; btn.textContent = '✅ جهّزته'; } return; }
   toast(r.notified ? '✅ تمام — العميل اتبلّغ إن الطلب جاهز' : '✅ اتجهّز — بس الرسالة ماوصلتش: ' + (r.notify_error || ''), r.notified ? 'success' : 'warning', 6000);
-  spPoll(); if(document.getElementById('page-pickup-orders')?.classList.contains('active')) pickupRefresh();
+  { const o = _pickupOrdersCache.find(x => String(x.id) === String(orderId)); if(o){ o.sp_prepared_at = o.sp_prepared_at || new Date().toISOString(); if(r.notified) o.sp_ready_at = o.sp_ready_at || new Date().toISOString(); } }
+  spPoll(); if(document.getElementById('page-pickup-orders')?.classList.contains('active')){ pickupRender(); pickupRefresh(true); }
 }
 
 // 🖨️ v929: ورقة تحضير + فتح صفحة الطلبات + إلغاء طلب اتجهّز في الفرع
@@ -11380,7 +11381,7 @@ async function spCancel(id, btn){
   const r = await apiFetch(`/api/cashier/sp/${encodeURIComponent(id)}/cancel`, 'POST', { reason:reason.trim() });
   if(!r || r.error){ toast('❌ ' + (r?.error || 'مفيش رد'), 'error', 7000); if(btn){ btn.disabled = false; btn.textContent = '❌ إلغاء الطلب'; } return; }
   toast('✅ الطلب اتلغى والستوك رجع الفرع', 'success', 5000);
-  pickupRefresh(); spPoll();
+  _pickupOrdersCache = _pickupOrdersCache.filter(x => String(x.id) !== String(id)); pickupRender(); pickupRefresh(true); spPoll();
 }
 
 // 🏪 v932: تحويل InstaPay لحساب الفرع — الكاشير يشوف الصورة ويأكد إن الفلوس وصلت
@@ -11398,15 +11399,16 @@ async function bpVerify(id, btn){
   if(btn){ btn.disabled = true; btn.textContent = '⏳'; }
   const r = await apiFetch(`/api/cashier/bp/${encodeURIComponent(id)}/verify`, 'POST', {});
   if(!r || r.error){ toast('❌ ' + (r?.error || 'مفيش رد'), 'error'); if(btn){ btn.disabled = false; btn.textContent = '✔️ الفلوس وصلت'; } return; }
-  toast('✅ تمام — اتسجّل إن الفلوس وصلت', 'success'); pickupRefresh();
+  toast('✅ تمام — اتسجّل إن الفلوس وصلت', 'success'); pickupRefresh(true);
 }
 async function spAck(orderId){ await apiFetch(`/api/cashier/sp/${encodeURIComponent(orderId)}/coming-ack`, 'POST', {}); spPoll(); }
 async function spNotify(orderId, btn){
   if(!confirm(`تبعت للعميل إن طلب #${orderId} جاهز؟ (بتتبعت مرة واحدة بس)`)) return;
   if(btn){ btn.disabled = true; btn.textContent = '⏳'; }
   const r = await apiFetch(`/api/cashier/sp/${encodeURIComponent(orderId)}/notify`, 'POST', {});
-  if(r?.ok){ toast('📣 العميل اتبلّغ', 'success'); pickupRefresh(); return; }
-  if(r?.already){ toast('اتبلّغ قبل كده', 'warning'); pickupRefresh(); return; }
+  if(r?.ok || r?.already){ toast(r?.ok ? '📣 العميل اتبلّغ' : 'اتبلّغ قبل كده', r?.ok ? 'success' : 'warning');
+    const o = _pickupOrdersCache.find(x => String(x.id) === String(orderId)); if(o && !o.sp_ready_at) o.sp_ready_at = new Date().toISOString();
+    pickupRender(); pickupRefresh(true); return; }
   toast('❌ ' + (r?.error || 'مفيش رد') + ' — هيفتحلك واتساب تبعتها بإيدك', 'error', 6000);
   if(btn){ btn.disabled = false; btn.textContent = '📣 بلّغ العميل'; }
   pickupSendWhatsApp(orderId);
@@ -11493,9 +11495,11 @@ async function loadPickupOrders(){
   await pickupRefresh();
 }
 
-async function pickupRefresh(){
+// ⚡ v957: silent = بعد زرار على طلب — من غير «جاري التحميل» ومن غير ما الصفحة تطلع لفوق
+async function pickupRefresh(silent){
   const list = $('pickup-orders-list');
-  list.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">⏳ جاري التحميل...</div>';
+  if(!silent) list.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">⏳ جاري التحميل...</div>';
+  const _sy = window.scrollY, _sc = list.closest('.page') || list.parentElement, _st = _sc ? _sc.scrollTop : 0;
   
   try {
     const search = $('pickup-search-input').value.trim();
@@ -11504,12 +11508,14 @@ async function pickupRefresh(){
       : '/api/cashier/pickup-orders';
     
     const r = await apiFetch(url);
+    if(silent && (!r || r.error || !Array.isArray(r.orders))) return;   // رد فاضي/غلط ← سيب اللي ظاهر زي ما هو
     _pickupOrdersCache = r?.orders || [];
     if(!search){ _pickupReturns = r?.returns || []; pickupReturnsRender(); }
     
     const _ns = _pickupOrdersCache.filter(o => o.needs_shipping).length;
     $('pickup-stats').textContent = `${_pickupOrdersCache.length - _ns} طلب جاهز` + (_ns ? ` · 🚚 ${_ns} محتاج شحن` : '');
     pickupRender();
+    if(silent){ try{ window.scrollTo(0, _sy); if(_sc) _sc.scrollTop = _st; }catch(_){} }
     
     // update badge (من نفس النتيجة — من غير طلب تاني)
     if(!search) _pickupSetBadge(r?.count ?? _pickupOrdersCache.length);
@@ -11893,7 +11899,7 @@ async function pickupConfirmDeliver(){
     if(r.success){
       toast(r.message || '✅ تم التسليم', 'success');
       pickupCloseDeliverModal();
-      pickupRefresh();
+      _pickupOrdersCache = _pickupOrdersCache.filter(x => String(x.id) !== String(order.id)); pickupRender(); pickupRefresh(true);
     } else {
       toast('❌ ' + (r.error || 'فشل التسليم'), 'error');
     }
