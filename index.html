@@ -2628,7 +2628,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v958';
+const STARS_BUILD = 'v959';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -19204,5 +19204,193 @@ async function completePre() {
   else window.addEventListener('load', start);
 })();
 </script>
+<!-- 🤖 v959: مساعد AI شخصي لمدير المحل — المحادثات مشفّرة على الجهاز بباسورده (AES-GCM)، السيرفر شايف نص مشفّر بس -->
+<div id="mai-fab" onclick="maiOpen()" style="display:none;position:fixed;left:14px;bottom:86px;z-index:900;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#d97757,#b45309);color:#fff;font-size:24px;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer" title="مساعد AI">🤖</div>
+<div id="mai-ov" style="display:none;position:fixed;inset:0;z-index:10060;background:var(--bg,#0b0b0f);color:var(--text,#eee);flex-direction:column;font-family:Cairo,sans-serif">
+  <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border,#333)">
+    <button onclick="maiClose()" style="background:none;border:none;color:inherit;font-size:20px;cursor:pointer">✕</button>
+    <div style="flex:1;min-width:0"><div style="font-weight:800;color:var(--gold,#d4a24c)">🤖 المساعد الشخصي</div><div id="mai-usage" style="font-size:10.5px;color:var(--muted,#999)"></div></div>
+    <button id="mai-listbtn" onclick="maiList()" style="display:none;padding:6px 10px;border-radius:8px;border:1px solid var(--border,#444);background:var(--elev,#1a1a1f);color:inherit;font-family:inherit;font-size:12px">🗂️ المحادثات</button>
+    <button id="mai-newbtn" onclick="maiNew()" style="display:none;padding:6px 10px;border-radius:8px;border:none;background:#d97757;color:#fff;font-family:inherit;font-size:12px;font-weight:700">＋ جديدة</button>
+  </div>
+  <div id="mai-body" style="flex:1;overflow-y:auto;padding:12px"></div>
+  <div id="mai-input" style="display:none;border-top:1px solid var(--border,#333);padding:8px 10px">
+    <div id="mai-atts" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"></div>
+    <div style="display:flex;gap:6px;align-items:flex-end">
+      <label style="cursor:pointer;font-size:22px;padding:4px" title="صورة أو PDF">📎<input type="file" accept="image/*,application/pdf" multiple style="display:none" onchange="maiAttach(this)"></label>
+      <textarea id="mai-text" rows="1" placeholder="اكتب رسالتك..." oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,140)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&window.innerWidth>700){event.preventDefault();maiSend()}" style="flex:1;resize:none;padding:9px 10px;border-radius:12px;border:1px solid var(--border,#444);background:var(--elev,#1a1a1f);color:inherit;font-family:inherit;font-size:14px;max-height:140px"></textarea>
+      <button id="mai-send" onclick="maiSend()" style="padding:9px 14px;border-radius:12px;border:none;background:#d97757;color:#fff;font-weight:800;font-family:inherit">➤</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+const M = window._mai = { key:null, st:null, conv:null, atts:[], busy:false };
+const $m = id => document.getElementById(id);
+const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const b64 = buf => { let s = '', a = new Uint8Array(buf); for(let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function derive(pass, saltB64){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name:'PBKDF2', salt:ub64(saltB64), iterations:250000, hash:'SHA-256' }, base, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
+}
+async function enc(obj, key){ const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key || M.key, new TextEncoder().encode(JSON.stringify(obj))); return b64(iv) + '.' + b64(ct); }
+async function dec(s, key){ const [iv, ct] = String(s).split('.'); const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:ub64(iv) }, key || M.key, ub64(ct)); return JSON.parse(new TextDecoder().decode(pt)); }
+
+// الزرار بيظهر لمدير المحل بس
+setInterval(() => { const f = $m('mai-fab'); if(f) f.style.display = (typeof ROLE !== 'undefined' && ROLE === 'store_manager' && typeof TOKEN !== 'undefined' && TOKEN) ? 'flex' : 'none'; }, 2000);
+
+function usage(){ const s = M.st; if(!s) return; $m('mai-usage').textContent = `${s.model} · الشهر ده ${Number(s.used_usd).toFixed(2)}$ من ${s.cap_usd}$ · 🔒 مشفّرة`; }
+window.maiOpen = async function(){
+  $m('mai-ov').style.display = 'flex';
+  if(M.key){ maiShowConv(); return; }
+  $m('mai-body').innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">⏳</div>';
+  try{ M.st = await apiFetch('/api/mai/status'); usage(); }catch(e){ $m('mai-body').innerHTML = `<div style="padding:30px;text-align:center;color:#ef4444">${E(e.message)}</div>`; return; }
+  lockScreen();
+};
+window.maiClose = () => { $m('mai-ov').style.display = 'none'; };
+function lockScreen(){
+  const first = !M.st.key;
+  $m('mai-input').style.display = 'none'; $m('mai-listbtn').style.display = 'none'; $m('mai-newbtn').style.display = 'none';
+  $m('mai-body').innerHTML = `<div style="max-width:380px;margin:30px auto;text-align:center">
+    <div style="font-size:42px">🔒</div>
+    <div style="font-weight:800;font-size:16px;margin:8px 0">${first ? 'اعمل باسورد لمحادثاتك' : 'اكتب باسورد المحادثات'}</div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:14px">${first ? 'محادثاتك بتتشفّر على جهازك بالباسورد ده — محدش يقدر يقراها، ولا الإدارة. <b>لو نسيته مفيش طريقة ترجّع المحادثات.</b>' : 'الباسورد اللي عملته أول مرة.'}</div>
+    <input id="mai-p1" type="password" placeholder="الباسورد (6 حروف على الأقل)" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid var(--border,#444);background:var(--elev,#1a1a1f);color:inherit;margin-bottom:8px;font-family:inherit">
+    ${first ? '<input id="mai-p2" type="password" placeholder="اكتبه تاني" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid var(--border,#444);background:var(--elev,#1a1a1f);color:inherit;margin-bottom:8px;font-family:inherit">' : ''}
+    <button onclick="maiUnlock()" style="width:100%;padding:11px;border-radius:10px;border:none;background:#d97757;color:#fff;font-weight:800;font-family:inherit">${first ? 'ابدأ' : 'افتح'}</button>
+    <div id="mai-perr" style="color:#ef4444;font-size:12px;margin-top:8px"></div>
+    ${first ? '' : '<button onclick="maiForgot()" style="margin-top:18px;background:none;border:none;color:var(--muted);font-size:11.5px;text-decoration:underline;font-family:inherit">نسيت الباسورد</button>'}
+  </div>`;
+  setTimeout(() => $m('mai-p1')?.focus(), 50);
+  $m('mai-p1').onkeydown = e => { if(e.key === 'Enter') maiUnlock(); };
+}
+window.maiUnlock = async function(){
+  const p = $m('mai-p1').value, er = $m('mai-perr'); er.textContent = '';
+  if(p.length < 6){ er.textContent = 'الباسورد لازم 6 حروف على الأقل'; return; }
+  try{
+    if(!M.st.key){
+      if(p !== $m('mai-p2').value){ er.textContent = 'الباسوردين مش زي بعض'; return; }
+      const salt = b64(crypto.getRandomValues(new Uint8Array(16))), k = await derive(p, salt);
+      const check_blob = await enc({ ok:'cafelax-mai' }, k);
+      await apiFetch('/api/mai/key', 'POST', { salt, check_blob }); M.st.key = { salt, check_blob }; M.key = k;
+    } else {
+      const k = await derive(p, M.st.key.salt);
+      try{ const c = await dec(M.st.key.check_blob, k); if(c.ok !== 'cafelax-mai') throw 0; }catch(_){ er.textContent = 'الباسورد غلط'; return; }
+      M.key = k;
+    }
+    await maiList(true);
+  }catch(e){ er.textContent = e.message; }
+};
+window.maiForgot = async function(){
+  if(!confirm('لو كمّلت هتعمل باسورد جديد، و**كل المحادثات القديمة هتتمسح** (محدش يقدر يفكّها من غير الباسورد القديم). كمّل؟'.replace(/\*\*/g, ''))) return;
+  const p = prompt('الباسورد الجديد (6 حروف على الأقل):'); if(!p || p.length < 6) return;
+  const salt = b64(crypto.getRandomValues(new Uint8Array(16))), k = await derive(p, salt);
+  const check_blob = await enc({ ok:'cafelax-mai' }, k);
+  try{ await apiFetch('/api/mai/key', 'POST', { salt, check_blob, reset:true }); M.st.key = { salt, check_blob }; M.key = k; await maiList(true); }catch(e){ toast('❌ ' + e.message, 'error'); }
+};
+window.maiList = async function(autoNew){
+  $m('mai-input').style.display = 'none'; $m('mai-listbtn').style.display = 'none'; $m('mai-newbtn').style.display = '';
+  $m('mai-body').innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">⏳</div>';
+  let L = []; try{ L = (await apiFetch('/api/mai/convs')).convs || []; }catch(e){ $m('mai-body').innerHTML = `<div style="color:#ef4444;padding:20px">${E(e.message)}</div>`; return; }
+  if(!L.length && autoNew){ maiNew(); return; }
+  const rows = [];
+  for(const c of L){ let t = 'محادثة'; try{ if(c.title_blob) t = (await dec(c.title_blob)).t || t; }catch(_){ t = '🔒 (باسورد قديم)'; }
+    rows.push(`<div style="display:flex;gap:8px;align-items:center;padding:11px;border:1px solid var(--border,#333);border-radius:10px;margin-bottom:8px;background:var(--card,#141418)">
+      <div onclick="maiLoad('${E(c.id)}')" style="flex:1;min-width:0;cursor:pointer"><div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${E(t)}</div>
+      <div style="font-size:10.5px;color:var(--muted)">${new Date(c.updated_at).toLocaleString('en-GB', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}</div></div>
+      <button onclick="maiDel('${E(c.id)}')" style="background:none;border:none;color:#ef4444;font-size:16px;cursor:pointer">🗑️</button></div>`); }
+  $m('mai-body').innerHTML = rows.join('') || '<div style="text-align:center;padding:40px;color:var(--muted)">مفيش محادثات لسه</div>';
+};
+window.maiDel = async function(id){ if(!confirm('تمسح المحادثة دي؟')) return; try{ await apiFetch('/api/mai/conv/' + encodeURIComponent(id), 'DELETE'); if(M.conv?.id === id) M.conv = null; maiList(); }catch(e){ toast('❌ ' + e.message, 'error'); } };
+window.maiNew = function(){ M.conv = { id:'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), title:'', msgs:[] }; M.atts = []; maiShowConv(); };
+window.maiLoad = async function(id){
+  try{ const r = await apiFetch('/api/mai/conv/' + encodeURIComponent(id)); const d = await dec(r.blob); M.conv = { id, title:d.title || '', msgs:d.msgs || [] }; M.atts = []; maiShowConv(); }
+  catch(e){ toast('❌ مش قادر أفتحها: ' + (e.message || 'باسورد مختلف'), 'error'); }
+};
+// ── عرض ──
+function md(t){
+  let s = E(t);
+  s = s.replace(/```([\s\S]*?)```/g, (m, c) => `<pre style="background:#0006;padding:8px;border-radius:8px;overflow-x:auto;direction:ltr;text-align:left;font-size:12px">${c.replace(/^\w*\n/, '')}</pre>`);
+  s = s.replace(/`([^`\n]+)`/g, '<code style="background:#0005;padding:1px 4px;border-radius:4px">$1</code>');
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/^### (.*)$/gm, '<div style="font-weight:800;margin:6px 0 2px">$1</div>').replace(/^## (.*)$/gm, '<div style="font-weight:800;font-size:15px;margin:8px 0 2px">$1</div>').replace(/^# (.*)$/gm, '<div style="font-weight:800;font-size:16px;margin:8px 0 2px">$1</div>');
+  s = s.replace(/^\s*[-*•] (.*)$/gm, '<div style="padding-inline-start:12px">• $1</div>').replace(/^\s*(\d+)\. (.*)$/gm, '<div style="padding-inline-start:12px">$1. $2</div>');
+  // جداول بسيطة
+  s = s.replace(/((?:^\|.*\|\s*$\n?)+)/gm, blk => { const R = blk.trim().split('\n').filter(r => !/^\|\s*[-:| ]+\|\s*$/.test(r)).map(r => r.trim().replace(/^\||\|$/g, '').split('|'));
+    return '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px;margin:4px 0">' + R.map((r, i) => '<tr>' + r.map(c => `<${i ? 'td' : 'th'} style="border:1px solid #555;padding:4px 6px">${c.trim()}</${i ? 'td' : 'th'}>`).join('') + '</tr>').join('') + '</table></div>'; });
+  return s.replace(/\n/g, '<br>');
+}
+function bubble(m){
+  const me = m.role === 'user';
+  const atts = (m.atts || []).map(a => a.thumb ? `<img src="${a.thumb}" style="max-width:140px;max-height:140px;border-radius:8px;display:block;margin-bottom:4px">` : `<div style="font-size:12px;margin-bottom:4px">📄 ${E(a.name)}</div>`).join('');
+  return `<div style="display:flex;justify-content:${me ? 'flex-start' : 'flex-end'};margin-bottom:10px"><div style="max-width:86%;padding:9px 12px;border-radius:14px;line-height:1.7;font-size:14px;word-wrap:break-word;${me ? 'background:#d9775722;border:1px solid #d9775755' : 'background:var(--card,#141418);border:1px solid var(--border,#333)'}">${atts}${me ? E(m.text).replace(/\n/g, '<br>') : md(m.text)}</div></div>`;
+}
+function maiShowConv(){
+  if(!M.conv){ maiList(true); return; }
+  $m('mai-input').style.display = ''; $m('mai-listbtn').style.display = ''; $m('mai-newbtn').style.display = '';
+  const b = $m('mai-body');
+  b.innerHTML = M.conv.msgs.length ? M.conv.msgs.map(bubble).join('') : `<div style="text-align:center;padding:50px 20px;color:var(--muted);line-height:1.9">👋 أهلاً ${E(M.st?.name || '')}<br>اسألني أي حاجة — كتابة، ترجمة، شرح، أو ابعت صورة/PDF.<br><span style="font-size:11px">🔒 المحادثة مشفّرة بباسوردك</span></div>`;
+  if(M.busy) b.innerHTML += '<div id="mai-typing" style="text-align:end;color:var(--muted);font-size:13px">⏳ بيكتب...</div>';
+  b.scrollTop = b.scrollHeight; usage(); attsRender();
+}
+window.maiAttsRender = () => attsRender();
+function attsRender(){ $m('mai-atts').innerHTML = M.atts.map((a, i) => `<div style="position:relative;border:1px solid var(--border,#444);border-radius:8px;padding:3px">${a.thumb ? `<img src="${a.thumb}" style="width:46px;height:46px;object-fit:cover;border-radius:6px">` : `<div style="font-size:11px;padding:6px;max-width:110px;overflow:hidden">📄 ${E(a.name)}</div>`}<span onclick="window._mai.atts.splice(${i},1);maiAttsRender()" style="position:absolute;top:-6px;left:-6px;background:#ef4444;color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;text-align:center;cursor:pointer">✕</span></div>`).join(''); }
+window.maiAttach = async function(inp){
+  const max = (M.st?.max_file_mb || 5) * 1024 * 1024;
+  for(const f of [...inp.files]){
+    try{
+      if(f.type === 'application/pdf'){ if(f.size > max){ toast(`❌ ${f.name} أكبر من ${M.st.max_file_mb}MB`, 'error'); continue; }
+        M.atts.push({ kind:'pdf', name:f.name, media:'application/pdf', data:b64(await f.arrayBuffer()) }); }
+      else if(f.type.startsWith('image/')){
+        const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); });
+        const cv = (w) => { const s = Math.min(1, w / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c; };
+        const big = cv(1568).toDataURL('image/jpeg', 0.85), th = cv(240).toDataURL('image/jpeg', 0.7);
+        M.atts.push({ kind:'image', name:f.name, media:'image/jpeg', data:big.split(',')[1], thumb:th });
+      } else toast('❌ صور أو PDF بس', 'error');
+    }catch(e){ toast('❌ ' + f.name, 'error'); }
+  }
+  inp.value = ''; attsRender();
+};
+// الرسايل للـ API: المرفقات بتتبعت كاملة في آخر 4 رسايل بس — الأقدم بيتكتب مكانها اسمها (عشان التكلفة)
+function apiMsgs(){
+  const L = M.conv.msgs, n = L.length;
+  return L.map((m, i) => {
+    if(m.role === 'assistant') return { role:'assistant', content:m.text || '…' };
+    const c = [];
+    for(const a of (m.atts || [])){
+      if(i >= n - 4 && a.data) c.push(a.kind === 'pdf' ? { type:'document', source:{ type:'base64', media_type:'application/pdf', data:a.data } } : { type:'image', source:{ type:'base64', media_type:a.media, data:a.data } });
+      else c.push({ type:'text', text:`[مرفق سابق: ${a.name}]` });
+    }
+    c.push({ type:'text', text:m.text || '(من غير نص)' });
+    return { role:'user', content:c };
+  });
+}
+async function save(){
+  // بنخزّن المرفقات من غير البيانات الكبيرة (الصورة الصغيرة بس) — المحادثة تفضل خفيفة
+  const msgs = M.conv.msgs.map(m => ({ role:m.role, text:m.text, atts:(m.atts || []).map(a => ({ kind:a.kind, name:a.name, thumb:a.thumb })) }));
+  await apiFetch('/api/mai/conv/' + encodeURIComponent(M.conv.id), 'PUT', { blob:await enc({ title:M.conv.title, msgs }), title_blob:await enc({ t:M.conv.title || 'محادثة' }) });
+}
+window.maiSend = async function(){
+  if(M.busy || !M.conv) return;
+  const t = $m('mai-text').value.trim(); if(!t && !M.atts.length) return;
+  M.conv.msgs.push({ role:'user', text:t, atts:M.atts }); M.atts = [];
+  if(!M.conv.title) M.conv.title = (t || M.conv.msgs.at(-1).atts[0]?.name || 'محادثة').slice(0, 60);
+  $m('mai-text').value = ''; $m('mai-text').style.height = 'auto';
+  M.busy = true; $m('mai-send').disabled = true; maiShowConv();
+  try{
+    const r = await apiFetch('/api/mai/chat', 'POST', { messages:apiMsgs() }, 200000);
+    M.conv.msgs.push({ role:'assistant', text:(r.text || '…') + (r.stop === 'max_tokens' ? '\n\n(الرد اتقطع — قوله «كمّل»)' : '') });
+    if(M.st){ M.st.used_usd = r.used_usd; M.st.cap_usd = r.cap_usd; }
+  }catch(e){
+    M.conv.msgs.push({ role:'assistant', text:'❌ ' + e.message });
+  }
+  M.busy = false; $m('mai-send').disabled = false; maiShowConv();
+  // الرسايل الفاشلة مابتتحفظش كجزء من السياق
+  if(String(M.conv.msgs.at(-1).text).startsWith('❌ ')){ const err = M.conv.msgs.pop(); const u = M.conv.msgs.pop(); M.atts = u.atts || []; $m('mai-text').value = u.text || ''; toast(err.text, 'error', 6000); maiShowConv(); return; }
+  try{ await save(); }catch(e){ toast('⚠️ الحفظ فشل: ' + e.message, 'error'); }
+};
+})();
+</script>
+
 </body>
 </html>
