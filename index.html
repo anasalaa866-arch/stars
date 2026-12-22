@@ -2628,7 +2628,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v960';
+const STARS_BUILD = 'v961';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -12433,25 +12433,34 @@ async function smgrNeverIgnore(vid){
 }
 
 // 🆕 v126: ذكاء التحويلات — نفس اقتراحات OrderPro، بشكل موبايل
-async function smgrLoadTransferIntel(){
+// 🔁 v961: الاتجاهين — 📥 من العبور للمحل، أو 📤 من المحل للعبور (اللي العبور محتاجه وعند المحل زيادة)
+let _smgrTiRev = false;
+async function smgrLoadTransferIntel(rev){
+  if(rev !== undefined) _smgrTiRev = !!rev;
   const c=$('smgr-content'); if(!c) return; c.innerHTML='<div style="text-align:center;padding:30px;color:var(--muted)">⏳ بيحلل المبيعات والمخزون...</div>';
+  const R=_smgrTiRev;
+  const tabs=`<div style="display:flex;gap:6px;margin-bottom:10px">
+    <button onclick="smgrLoadTransferIntel(false)" style="flex:1;padding:9px;border-radius:10px;border:1px solid ${!R?'var(--gold)':'var(--border)'};background:${!R?'var(--gold)':'transparent'};color:${!R?'#000':'var(--text)'};font-family:Cairo,sans-serif;font-weight:800;font-size:12px;cursor:pointer">📥 من العبور للمحل</button>
+    <button onclick="smgrLoadTransferIntel(true)" style="flex:1;padding:9px;border-radius:10px;border:1px solid ${R?'var(--gold)':'var(--border)'};background:${R?'var(--gold)':'transparent'};color:${R?'#000':'var(--text)'};font-family:Cairo,sans-serif;font-weight:800;font-size:12px;cursor:pointer">📤 من المحل للعبور</button></div>`;
   try{
-    // 🔧 v130: نفس endpoint صفحة OrderPro (/api/transfer-plan) — من الرئيسي لمخزن المحل
-    const r=await apiFetch('/api/transfer-plan?days=14&targetCoverage=14&criticalThreshold=7');
+    const r=await apiFetch('/api/transfer-plan?days=14&targetCoverage=14&criticalThreshold=7'+(R?'&reverse=1':''));
     const list=(r.plan||[]).filter(x=>x.suggested_qty>0);
-    if(!list.length){ c.innerHTML=`<div style="text-align:center;padding:40px;color:#22c55e;font-weight:800">✅ ${escapeHtml(r.to?.warehouse_name||'المحل')} مغطّي — مفيش تحويلات مقترحة</div>`; return; }
+    if(!list.length){ c.innerHTML=tabs+`<div style="text-align:center;padding:40px;color:#22c55e;font-weight:800">✅ ${R?'العبور مش محتاج حاجة من المحل دلوقتي':escapeHtml(r.to?.warehouse_name||'المحل')+' مغطّي — مفيش تحويلات مقترحة'}</div>`; return; }
     const S={critical:['#ef4444','🔴 حرج'],low:['#f97316','🟠 قليل'],ok:['#22c55e','🟢']};
-    c.innerHTML=`<div style="font-size:11px;color:var(--muted);margin-bottom:10px">من <b>${escapeHtml(r.from?.warehouse_name||'')}</b> ← لـ <b>${escapeHtml(r.to?.warehouse_name||'')}</b> · ${list.length} صنف · تغطية مستهدفة ${r.params?.targetCoverage||14} يوم</div>`
+    const toLbl=R?'العبور':'المحل', fromLbl=R?'المحل':'الرئيسي';
+    const exp=b=>Array.isArray(b)&&b.length?`<div style="font-size:10px;margin-top:2px">📅 ${b.slice(0,4).map(y=>{ const d=new Date(y.exp+'T00:00:00'); return `<span style="font-family:Roboto,sans-serif">${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()} ×${y.qty}</span>`; }).join(' · ')}</div>`:'';
+    c.innerHTML=tabs+`<div style="font-size:11px;color:var(--muted);margin-bottom:10px">من <b>${escapeHtml(r.from?.warehouse_name||'')}</b> ← لـ <b>${escapeHtml(r.to?.warehouse_name||'')}</b> · ${list.length} صنف · تغطية مستهدفة ${r.params?.targetCoverage||14} يوم${R?' · <b>ابعت القطع دي للعبور</b>':''}</div>`
       + list.map(x=>{ const st=S[x.to_status]||['var(--muted)',x.to_status||'']; return `
       <div style="display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid ${x.to_status==='critical'?'#ef4444':'var(--border)'};border-radius:12px;padding:10px;margin-bottom:8px">
         <div style="flex:1;min-width:0">
           <div style="font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(x.product_title)}${x.variant_title&&x.variant_title!=='Default Title'?' · '+escapeHtml(x.variant_title):''}</div>
-          <div style="font-size:11px;margin-top:3px"><span style="color:${st[0]};font-weight:700">${st[1]}</span> المحل: ${x.to_stock} قطعة${x.to_days_left!=null?` (${Math.round(x.to_days_left)} يوم)`:''} · بيبيع ${(x.to_velocity||0).toFixed(1)}/يوم</div>
-          <div style="font-size:10px;color:var(--muted)">الرئيسي: ${x.from_stock} قطعة${x.from_days_left!=null?` (${Math.round(x.from_days_left)} يوم)`:''} · يقدر يدي ${x.from_can_spare}${!x.has_enough_source?' <span style="color:#f97316">⚠️ مش كفاية</span>':''}<span style="font-family:Roboto,sans-serif"> · ${escapeHtml(x.sku||'')}</span></div>
+          <div style="font-size:11px;margin-top:3px"><span style="color:${st[0]};font-weight:700">${st[1]}</span> ${toLbl}: ${x.to_stock} قطعة${x.to_days_left!=null?` (${Math.round(x.to_days_left)} يوم)`:''} · بيبيع ${(x.to_velocity||0).toFixed(1)}/يوم</div>
+          <div style="font-size:10px;color:var(--muted)">${fromLbl}: ${x.from_stock} قطعة${x.from_days_left!=null?` (${Math.round(x.from_days_left)} يوم)`:''} · يقدر يدي ${x.from_can_spare}${!x.has_enough_source?' <span style="color:#f97316">⚠️ مش كفاية</span>':''}<span style="font-family:Roboto,sans-serif"> · ${escapeHtml(x.sku||'')}</span></div>
+          ${exp(x.batches)}
         </div>
         <div style="text-align:center;min-width:56px"><div style="font-size:22px;font-weight:900;color:var(--gold)">${x.suggested_qty}</div><div style="font-size:9px;color:var(--muted)">قطعة</div></div>
       </div>`; }).join('')+`<div style="font-size:10px;color:var(--muted);margin-top:8px">التحويل الفعلي بيتعمل من OrderPro → ذكاء التحويلات.</div>`;
-  }catch(e){ c.innerHTML=`<div style="color:#ef4444;padding:20px">❌ ${escapeHtml(e.message)}</div>`; }
+  }catch(e){ c.innerHTML=tabs+`<div style="color:#ef4444;padding:20px">❌ ${escapeHtml(e.message)}</div>`; }
 }
 // 🆕 v126: مراقبة الكاشيرز — ملخص 7 أيام + آخر الحركات
 async function smgrLoadCartAudit(){
