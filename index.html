@@ -1859,6 +1859,7 @@ a{color:inherit;text-decoration:none}
       <button class="smgr-tab" onclick="smgrSwitchTab('audit', this)" style="padding:8px 14px;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">🔍 مراقبة الكاشيرز</button>
             <button class="smgr-tab" onclick="smgrSwitchTab('stockouts', this)" style="padding:8px 14px;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">🚨 النواقص <span id="smgr-stockout-badge" style="display:none;background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px"></span></button>
       <button class="smgr-tab" onclick="smgrSwitchTab('settlements', this)" style="padding:8px 14px;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">💰 سجل التصفيات</button>
+      <button class="smgr-tab" onclick="smgrSwitchTab('machine', this)" style="padding:8px 14px;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">💳 عمليات الماكينة</button>
       <button class="smgr-tab" onclick="smgrSwitchTab('promos', this)" style="padding:8px 14px;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">🎟️ أكواد الخصم</button>
       <button class="smgr-tab" onclick="smgrSwitchTab('expiry', this)" style="padding:8px 14px;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">⏳ الصلاحيات <span id="smgr-exp-badge" style="display:none;background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px"></span></button>
     </div>
@@ -2628,7 +2629,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v961';
+const STARS_BUILD = 'v962';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -12566,6 +12567,7 @@ async function smgrLoadTab(tab){
     else if(tab === 'pinned') await smgrLoadPinned();
     else if(tab === 'promos') await smgrLoadPromos();
     else if(tab === 'expiry') await sbLoad();
+    else if(tab === 'machine') await smgrLoadMachine();
   } catch(e) {
     c.innerHTML = `<div style="color:#ef4444;padding:20px;text-align:center">❌ ${escapeHtml(e.message)}</div>`;
   }
@@ -13022,7 +13024,11 @@ async function smgrVcRender(elId, cashierId, sessionId){
     const sec = (title, color, rows, fmt) => rows.length ? '<div style="margin-top:8px"><div style="font-weight:800;color:' + color + ';font-size:12px">' + title + ' (' + rows.length + ')</div>' + rows.map(x => '<div style="padding:3px 0;border-bottom:1px dashed var(--border);font-size:12px;color:var(--text)">' + fmt(x) + '</div>').join('') + '</div>' : '';
     h += sec('💥 سحب مكرر على نفس الكارت', '#ef4444', dp.rows, x => '<b>' + f(x.amount) + '</b> · كارت ' + escapeHtml(x.pan || '') + ' · ' + tm(x.txn_at) + ' (اتسحبت قبلها ' + tm(x.twin_at) + ')');
     h += sec('✏️ المبلغ على الماكينة غير المتسجّل', '#f59e0b', mm.rows, x => escapeHtml(x.sale_number) + sh(x) + ' · السيستم <b>' + f(x.amount) + '</b> ← الماكينة <b>' + f(x.event.amount) + '</b> · الفرق <b style="color:' + (x.diff > 0 ? '#16a34a' : '#ef4444') + '">' + (x.diff > 0 ? '+' : '') + f(x.diff) + '</b> ' + (x.diff > 0 ? '(غالباً الباقي اتدفع كاش أو عربون)' : '(اتسحب زيادة من العميل)') + ' · ' + tm(x.created_at));
-    h += sec('💵 متسجّلة كاش واتدفعت فيزا (الكاش ناقص بالمبلغ ده)', '#f59e0b', cc.rows, x => escapeHtml(x.sale_number) + sh(x) + ' · <b>' + f(x.amount) + '</b> ' + escapeHtml(x.method || '') + ' · الماكينة ' + tm(x.event && x.event.txn_at) + ' كارت ' + escapeHtml((x.event && x.event.pan) || ''));
+    if(cc.rows.length) h += '<div style="margin-top:8px;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,.12);border:1.5px solid #f59e0b"><div style="font-weight:800;color:#f59e0b;font-size:12.5px">💳 غالباً اتدفعت فيزا واتسجّلت ' + 'كاش (' + cc.rows.length + ')</div>'
+      + '<div style="font-size:11px;color:var(--muted);margin:2px 0 4px">الماكينة سحبت نفس المبلغ في نفس الوقت تقريباً — اتأكد من الكاشير/الريسيت، ولو فعلاً فيزا دوس «صحّحها»</div>'
+      + cc.rows.map(x => '<div style="padding:5px 0;border-top:1px dashed var(--border);display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:180px">' + escapeHtml(x.sale_number) + sh(x) + ' · <b>' + f(x.amount) + '</b> ' + escapeHtml(x.method || 'كاش') + ' ' + tm(x.created_at)
+        + ' ← 💳 الماكينة ' + tm(x.event && x.event.txn_at) + (x.event && x.event.pan ? ' · كارت ••' + escapeHtml(String(x.event.pan).slice(-4)) : '') + '</span>'
+        + '<button onclick="smgrFixVisa(\'' + escapeHtml(String(x.id)) + '\',\'' + escapeHtml(String(x.event && x.event.id)) + '\',this)" style="padding:4px 10px;border-radius:8px;border:none;background:#f59e0b;color:#000;font-family:Cairo,sans-serif;font-weight:800;font-size:11px;cursor:pointer">✅ فعلاً فيزا — صحّحها</button></div>').join('') + '</div>';
     h += sec('🧾 بيعة فيزا مالهاش عملية على الماكينة', '#ef4444', ns.rows, x => escapeHtml(x.sale_number) + sh(x) + ' · <b>' + f(x.amount) + '</b> · ' + tm(x.created_at) + (x.declined ? ' · <span style="color:#ef4444">الماكينة: ' + escapeHtml(x.declined.why) + '</span>' : ' · غالباً اتدفعت كاش'));
     h += sec('💳 عملية على الماكينة مالهاش بيعة فيزا', '#a855f7', ne.rows, x => '<b>' + f(x.amount) + '</b> · كارت ' + escapeHtml(x.pan || '') + ' · ' + tm(x.txn_at) + ' · غالباً بيعة متسجّلة كاش أو عربون');
     if(ne.rows.length && (d.other_cashiers || []).length) h += '<div style="margin-top:4px;font-size:11px;color:#a855f7">الماكينة مشتركة — كان شغال في نفس الوقت: ' + d.other_cashiers.map(escapeHtml).join('، ') + '، فالعمليات دي ممكن تبقى بتاعتهم</div>';
@@ -13030,6 +13036,57 @@ async function smgrVcRender(elId, cashierId, sessionId){
     el.style.cssText = 'margin:10px 0 14px;padding:10px 12px;border-radius:10px;border:1px solid ' + (ok ? '#16a34a' : '#ef4444') + ';background:' + (ok ? 'rgba(22,163,74,.08)' : 'rgba(239,68,68,.08)');
     el.innerHTML = h;
   }catch(e){ el.innerHTML = '<span style="color:#f59e0b">⚠️ ماقدرناش نراجع الفيزا مع Paymob دلوقتي: ' + escapeHtml(e.message) + '</span>'; }
+}
+
+// 💳 v962: «فعلاً فيزا» — يصحح طريقة الدفع (قبل اعتماد التصفية)
+async function smgrFixVisa(payId, eventId, btn){
+  if(!confirm('تأكيد: البيعة دي اتدفعت فيزا مش كاش؟\nطريقة الدفع هتتغيّر لفيزا، والكاش المفروض في التصفية هيقل بالمبلغ.')) return;
+  if(btn){ btn.disabled = true; btn.textContent = '⏳'; }
+  try{
+    const r = await apiFetch('/api/store-mgr/fix-to-visa', 'POST', { paymentId: payId, eventId });
+    if(!r || r.error) throw new Error(r && r.error ? r.error : 'فشل');
+    toast('✅ ' + (r.sale || '') + ' اتصححت فيزا', 'success', 4000);
+    const c = window._smgrSelectedCashier || _smgrSelectedCashier;
+    if($('smgr-settlement-content') && c){ if(c.sessionId) smgrOpenSettlementForSession(c.id, c.name, c.sessionId); else smgrOpenSettlement(c.id, c.name); }
+    if(_smgrCurrentTab === 'machine') smgrLoadMachine();
+  }catch(e){ toast('❌ ' + e.message, 'error', 6000); if(btn){ btn.disabled = false; btn.textContent = '✅ فعلاً فيزا — صحّحها'; } }
+}
+// 💳 v962: عمليات ماكينة الفيزا (Paymob) — كل اللي جه في اليوم مترتب بالوقت
+let _smgrMach = { day:null, q:'', d:null };
+async function smgrLoadMachine(){
+  const c = $('smgr-content'); if(!c) return;
+  if(!_smgrMach.day) _smgrMach.day = new Date(Date.now() + 2 * 3600000).toISOString().slice(0, 10);
+  const d = await apiFetch('/api/store-mgr/machine-txns?date=' + _smgrMach.day);
+  if(!d || d.error) throw new Error(d && d.error ? d.error : 'ماردّش');
+  _smgrMach.d = d; smgrMachineRender();
+}
+function smgrMachineRender(){
+  const c = $('smgr-content'), d = _smgrMach.d; if(!c || !d) return;
+  const f = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits:2 });
+  const tm = t => t ? new Date(t).toLocaleTimeString('en-GB', { timeZone:'Africa/Cairo', hour:'2-digit', minute:'2-digit' }) : '';
+  const q = String(_smgrMach.q || '').trim();
+  const rows = d.rows.filter(x => !q || String(x.amount).includes(q) || String(x.pan || '').includes(q) || String(x.link && (x.link.sale || x.link.order) || '').includes(q)).slice().reverse();
+  const ST = { ok:['✅','ناجحة','#22c55e'], declined:['❌','مرفوضة','#ef4444'], voided:['🚫','ملغية','#ef4444'], refunded:['↩️','مسترجعة','#f59e0b'], pending:['⏳','معلّقة','#f59e0b'] };
+  const LK = x => { const l = x.link; if(!l) return '';
+    const o = l.order ? ' · #' + escapeHtml(String(l.order).replace('#', '')) : '';
+    if(l.kind === 'ok') return '<span style="color:#22c55e">🧾 ' + escapeHtml(l.sale || '') + o + (l.cashier ? ' · ' + escapeHtml(l.cashier) : '') + '</span>';
+    if(l.kind === 'amount') return '<span style="color:#f59e0b">✏️ ' + escapeHtml(l.sale || '') + o + ' · السيستم ' + f(l.sys) + ' (فرق ' + f(l.diff) + ')</span>';
+    if(l.kind === 'cash') return '<span style="color:#f59e0b">💵 ' + escapeHtml(l.sale || '') + o + ' متسجّلة ' + escapeHtml(l.method || 'كاش') + ' ' + tm(l.sale_at) + (l.cashier ? ' · ' + escapeHtml(l.cashier) : '') + '</span> <button onclick="smgrFixVisa(\'' + escapeHtml(String(l.pay_id)) + '\',\'' + escapeHtml(x.id) + '\',this)" style="padding:2px 8px;border-radius:7px;border:none;background:#f59e0b;color:#000;font-family:Cairo,sans-serif;font-weight:800;font-size:10.5px;cursor:pointer">✅ صحّحها فيزا</button>';
+    if(l.kind === 'dup') return '<span style="color:#ef4444">💥 سحب مكرر — نفس الكارت اتسحب ' + tm(l.twin_at) + '</span>';
+    return '<span style="color:#a855f7">⚠️ مالهاش بيعة فيزا متسجّلة</span>'; };
+  const okN = d.rows.filter(x => x.status === 'ok').length, warn = d.rows.filter(x => x.link && x.link.kind !== 'ok').length;
+  c.innerHTML = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'
+    + '<input type="date" value="' + escapeHtml(_smgrMach.day) + '" onchange="_smgrMach.day=this.value;smgrLoadTab(\'machine\')" style="padding:8px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Roboto,sans-serif">'
+    + '<input placeholder="🔍 المبلغ أو آخر 4 أرقام من الكارت أو رقم الأوردر" value="' + escapeHtml(q) + '" oninput="_smgrMach.q=this.value;clearTimeout(window._smgrMT);window._smgrMT=setTimeout(smgrMachineRender,250)" style="flex:1;min-width:200px;padding:8px 10px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif">'
+    + '<button onclick="smgrLoadTab(\'machine\')" style="padding:8px 12px;background:var(--elev);color:var(--gold);border:1px solid var(--gold);border-radius:8px;font-family:Cairo,sans-serif;font-weight:700;cursor:pointer">🔄</button></div>'
+    + '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;font-family:Roboto,Cairo,sans-serif">' + d.rows.length + ' عملية · ناجحة ' + okN + ' بإجمالي <b style="color:var(--text)">' + f(d.totals.ok) + '</b> ج' + (warn ? ' · <span style="color:#f59e0b">' + warn + ' محتاجة مراجعة</span>' : '') + '</div>'
+    + (rows.length ? rows.map(x => { const s = ST[x.status] || ['•', x.status, 'var(--muted)'];
+        return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;margin-bottom:6px;background:var(--elev);border:1px solid var(--border);border-radius:9px;font-size:12.5px">'
+          + '<div style="min-width:46px;font-family:Roboto,sans-serif;font-weight:800">' + tm(x.at) + '</div>'
+          + '<div style="min-width:80px;font-family:Roboto,sans-serif;font-weight:800;font-size:14px">' + f(x.amount) + '</div>'
+          + '<div style="flex:1"><div><span style="color:' + s[2] + ';font-weight:700">' + s[0] + ' ' + s[1] + '</span>' + (x.pan ? ' · <span style="font-family:Roboto,sans-serif">••' + escapeHtml(x.pan) + '</span>' : '') + (x.card ? ' · ' + escapeHtml(x.card) : '') + '</div>'
+          + (x.link ? '<div style="margin-top:3px">' + LK(x) + '</div>' : '') + '</div></div>'; }).join('')
+      : '<div style="text-align:center;padding:30px;color:var(--muted)">مفيش عمليات' + (q ? ' بالبحث ده' : ' في اليوم ده') + '</div>');
 }
 
 // 🆕 v68: ─── الإقفال الإجباري للشيفت من المدير ───
