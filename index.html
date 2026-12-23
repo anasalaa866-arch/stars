@@ -736,6 +736,7 @@ a{color:inherit;text-decoration:none}
 
   <!-- PAGE: ORDERS -->
   <div class="page active" id="page-orders">
+    <div id="crt-box" style="display:none;margin:8px 10px 0"></div>
     <div class="tabs">
       <div class="tab active" data-tab="with-me">
         <span class="tab-badge" id="badge-with-me">0</span>
@@ -2629,7 +2630,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v963';
+const STARS_BUILD = 'v964';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -16528,6 +16529,36 @@ async function ofdChatOpen(orderId){
   });
   if(_ofd.st[orderId]){ _ofd.st[orderId].unread = 0; _ofd.st[orderId].note_new = false; ofdDecorate(); }
 }
+// ↩️ v964: مرتجعات/استبدالات متسندة للمندوب — يستلمها من العميل
+async function crtLoad(){
+  const box = $('crt-box'); if(!box) return;
+  let r; try{ r = await api('/api/courier/my-returns'); }catch(_){ return; }
+  const rows = (r && r.rows) || []; if(!rows.length){ box.style.display = 'none'; return; }
+  const f = n => Number(n || 0).toLocaleString('en-US');
+  box.style.display = '';
+  box.innerHTML = '<div style="background:rgba(245,158,11,.12);border:1.5px solid #f59e0b;border-radius:12px;padding:10px">'
+    + '<div style="font-weight:800;color:#f59e0b;margin-bottom:6px">↩️ مرتجعات تستلمها (' + rows.filter(x => x.status === 'assigned').length + ')</div>'
+    + rows.map(x => {
+      const done = x.status !== 'assigned';
+      return '<div style="padding:8px 0;border-top:1px dashed rgba(245,158,11,.4);' + (done ? 'opacity:.55' : '') + '">'
+        + '<div style="font-weight:800">' + escapeHtml(x.kind || 'مرتجع') + ' · طلب <span style="font-family:Roboto,sans-serif">' + escapeHtml(String(x.order_id).replace(/^SH-/, '')) + '</span>'
+        + (done ? (x.status === 'picked' ? ' — ✅ اتستلم' : ' — ❌ ماتستلمش') : '') + '</div>'
+        + '<div style="font-size:12.5px;margin-top:2px">👤 ' + escapeHtml(x.cust_name || '') + (x.phone ? ' · <a href="tel:' + escapeHtml(x.phone) + '" style="color:#60a5fa;font-family:Roboto,sans-serif">' + escapeHtml(x.phone) + '</a>' : '') + '</div>'
+        + (x.addr || x.area ? '<div style="font-size:12.5px">📍 ' + escapeHtml([x.addr, x.area].filter(Boolean).join(' — ')) + '</div>' : '')
+        + (x.items ? '<div style="font-size:12.5px">📦 ' + escapeHtml(x.items) + '</div>' : '')
+        + (x.reason ? '<div style="font-size:12px;opacity:.8">📝 ' + escapeHtml(x.reason) + '</div>' : '')
+        + (Number(x.refund) > 0 ? '<div style="font-size:13px;font-weight:800;color:#f59e0b;margin-top:2px">💵 ترجّع للعميل: <span style="font-family:Roboto,sans-serif">' + f(x.refund) + '</span> ج</div>' : '')
+        + (done ? '' : '<div style="display:flex;gap:8px;margin-top:6px"><button onclick="crtAct(' + x.id + ',\'picked\',' + (Number(x.refund) || 0) + ')" style="flex:1;padding:8px;border:none;border-radius:9px;background:#16a34a;color:#fff;font-family:Cairo,sans-serif;font-weight:800">✅ استلمت</button>'
+          + '<button onclick="crtAct(' + x.id + ',\'failed\')" style="flex:1;padding:8px;border:1px solid #ef4444;border-radius:9px;background:transparent;color:#ef4444;font-family:Cairo,sans-serif;font-weight:800">❌ مقدرتش</button></div>')
+        + '</div>'; }).join('') + '</div>';
+}
+async function crtAct(id, act, refund){
+  let body = {};
+  if(act === 'picked'){ if(!confirm(refund > 0 ? 'استلمت الحاجة ورجّعت للعميل ' + refund + ' جنيه؟' : 'استلمت الحاجة من العميل؟')) return; body.refund_paid = refund || 0; }
+  else { const n = prompt('ليه مقدرتش تستلم؟'); if(n === null) return; body.note = n; }
+  try{ const r = await api('/api/courier/returns/' + id + '/' + act, { method:'POST', body }); if(r && r.error) throw new Error(r.error); crtLoad(); }
+  catch(e){ alert('❌ ' + e.message); }
+}
 // ===== LOAD ORDERS =====
 async function loadOrders(){
   try{
@@ -16556,7 +16587,7 @@ async function loadOrders(){
     _updateSearchStats(); // 🆕 v12: تحدّث رسالة عدد النتائج
     if(!_ofd.prof){ ofdLoadProfile(); pushSilentRefresh(); } else ofdRenderBar();   // 🚚 v928 · 🔔 v247
     ofdDecorate(); ofdPoll();
-    predLoad();
+    predLoad(); crtLoad();
   }catch(e){
     toast(e.message, 'error');
   }
