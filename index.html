@@ -2629,7 +2629,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v962';
+const STARS_BUILD = 'v963';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -13063,9 +13063,25 @@ async function smgrLoadMachine(){
 function smgrMachineRender(){
   const c = $('smgr-content'), d = _smgrMach.d; if(!c || !d) return;
   const f = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits:2 });
+  const okN = d.rows.filter(x => x.status === 'ok').length, warn = d.rows.filter(x => x.link && x.link.kind !== 'ok').length;
+  // 🐛 v963: الهيدر (التاريخ + البحث) بيترسم مرة واحدة — البحث بيحدّث القايمة بس، فالكيبورد مابيقفلش
+  if(!$('smgr-mach-list')){
+    c.innerHTML = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'
+      + '<input type="date" value="' + escapeHtml(_smgrMach.day) + '" onchange="_smgrMach.day=this.value;_smgrMach.only=false;smgrLoadTab(\'machine\')" style="padding:8px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Roboto,sans-serif">'
+      + '<input id="smgr-mach-q" inputmode="search" placeholder="🔍 المبلغ أو آخر 4 أرقام من الكارت أو رقم الأوردر" value="' + escapeHtml(_smgrMach.q || '') + '" oninput="_smgrMach.q=this.value;clearTimeout(window._smgrMT);window._smgrMT=setTimeout(smgrMachineList,250)" style="flex:1;min-width:200px;padding:8px 10px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif">'
+      + '<button onclick="smgrLoadTab(\'machine\')" style="padding:8px 12px;background:var(--elev);color:var(--gold);border:1px solid var(--gold);border-radius:8px;font-family:Cairo,sans-serif;font-weight:700;cursor:pointer">🔄</button></div>'
+      + '<div id="smgr-mach-sum" style="font-size:12px;color:var(--muted);margin-bottom:8px;font-family:Roboto,Cairo,sans-serif"></div><div id="smgr-mach-list"></div>';
+  }
+  $('smgr-mach-sum').innerHTML = d.rows.length + ' عملية · ناجحة ' + okN + ' بإجمالي <b style="color:var(--text)">' + f(d.totals.ok) + '</b> ج'
+    + (warn ? ' · <button onclick="_smgrMach.only=!_smgrMach.only;smgrMachineRender()" style="padding:2px 10px;border-radius:12px;border:1px solid #f59e0b;background:' + (_smgrMach.only ? '#f59e0b;color:#000' : 'transparent;color:#f59e0b') + ';font-family:Cairo,sans-serif;font-weight:800;font-size:12px;cursor:pointer">⚠️ ' + warn + ' محتاجة مراجعة' + (_smgrMach.only ? ' ✕' : '') + '</button>' : '');
+  smgrMachineList();
+}
+function smgrMachineList(){
+  const box = $('smgr-mach-list'), d = _smgrMach.d; if(!box || !d) return;
+  const f = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits:2 });
   const tm = t => t ? new Date(t).toLocaleTimeString('en-GB', { timeZone:'Africa/Cairo', hour:'2-digit', minute:'2-digit' }) : '';
   const q = String(_smgrMach.q || '').trim();
-  const rows = d.rows.filter(x => !q || String(x.amount).includes(q) || String(x.pan || '').includes(q) || String(x.link && (x.link.sale || x.link.order) || '').includes(q)).slice().reverse();
+  const rows = d.rows.filter(x => (!_smgrMach.only || (x.link && x.link.kind !== 'ok')) && (!q || String(x.amount).includes(q) || String(x.pan || '').includes(q) || String(x.link && (x.link.sale || x.link.order) || '').includes(q))).slice().reverse();
   const ST = { ok:['✅','ناجحة','#22c55e'], declined:['❌','مرفوضة','#ef4444'], voided:['🚫','ملغية','#ef4444'], refunded:['↩️','مسترجعة','#f59e0b'], pending:['⏳','معلّقة','#f59e0b'] };
   const LK = x => { const l = x.link; if(!l) return '';
     const o = l.order ? ' · #' + escapeHtml(String(l.order).replace('#', '')) : '';
@@ -13074,19 +13090,13 @@ function smgrMachineRender(){
     if(l.kind === 'cash') return '<span style="color:#f59e0b">💵 ' + escapeHtml(l.sale || '') + o + ' متسجّلة ' + escapeHtml(l.method || 'كاش') + ' ' + tm(l.sale_at) + (l.cashier ? ' · ' + escapeHtml(l.cashier) : '') + '</span> <button onclick="smgrFixVisa(\'' + escapeHtml(String(l.pay_id)) + '\',\'' + escapeHtml(x.id) + '\',this)" style="padding:2px 8px;border-radius:7px;border:none;background:#f59e0b;color:#000;font-family:Cairo,sans-serif;font-weight:800;font-size:10.5px;cursor:pointer">✅ صحّحها فيزا</button>';
     if(l.kind === 'dup') return '<span style="color:#ef4444">💥 سحب مكرر — نفس الكارت اتسحب ' + tm(l.twin_at) + '</span>';
     return '<span style="color:#a855f7">⚠️ مالهاش بيعة فيزا متسجّلة</span>'; };
-  const okN = d.rows.filter(x => x.status === 'ok').length, warn = d.rows.filter(x => x.link && x.link.kind !== 'ok').length;
-  c.innerHTML = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'
-    + '<input type="date" value="' + escapeHtml(_smgrMach.day) + '" onchange="_smgrMach.day=this.value;smgrLoadTab(\'machine\')" style="padding:8px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Roboto,sans-serif">'
-    + '<input placeholder="🔍 المبلغ أو آخر 4 أرقام من الكارت أو رقم الأوردر" value="' + escapeHtml(q) + '" oninput="_smgrMach.q=this.value;clearTimeout(window._smgrMT);window._smgrMT=setTimeout(smgrMachineRender,250)" style="flex:1;min-width:200px;padding:8px 10px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:8px;font-family:Cairo,sans-serif">'
-    + '<button onclick="smgrLoadTab(\'machine\')" style="padding:8px 12px;background:var(--elev);color:var(--gold);border:1px solid var(--gold);border-radius:8px;font-family:Cairo,sans-serif;font-weight:700;cursor:pointer">🔄</button></div>'
-    + '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;font-family:Roboto,Cairo,sans-serif">' + d.rows.length + ' عملية · ناجحة ' + okN + ' بإجمالي <b style="color:var(--text)">' + f(d.totals.ok) + '</b> ج' + (warn ? ' · <span style="color:#f59e0b">' + warn + ' محتاجة مراجعة</span>' : '') + '</div>'
-    + (rows.length ? rows.map(x => { const s = ST[x.status] || ['•', x.status, 'var(--muted)'];
-        return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;margin-bottom:6px;background:var(--elev);border:1px solid var(--border);border-radius:9px;font-size:12.5px">'
-          + '<div style="min-width:46px;font-family:Roboto,sans-serif;font-weight:800">' + tm(x.at) + '</div>'
-          + '<div style="min-width:80px;font-family:Roboto,sans-serif;font-weight:800;font-size:14px">' + f(x.amount) + '</div>'
-          + '<div style="flex:1"><div><span style="color:' + s[2] + ';font-weight:700">' + s[0] + ' ' + s[1] + '</span>' + (x.pan ? ' · <span style="font-family:Roboto,sans-serif">••' + escapeHtml(x.pan) + '</span>' : '') + (x.card ? ' · ' + escapeHtml(x.card) : '') + '</div>'
-          + (x.link ? '<div style="margin-top:3px">' + LK(x) + '</div>' : '') + '</div></div>'; }).join('')
-      : '<div style="text-align:center;padding:30px;color:var(--muted)">مفيش عمليات' + (q ? ' بالبحث ده' : ' في اليوم ده') + '</div>');
+  box.innerHTML = rows.length ? rows.map(x => { const s = ST[x.status] || ['•', x.status, 'var(--muted)'];
+      return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;margin-bottom:6px;background:var(--elev);border:1px solid ' + (x.link && x.link.kind !== 'ok' ? '#f59e0b' : 'var(--border)') + ';border-radius:9px;font-size:12.5px">'
+        + '<div style="min-width:46px;font-family:Roboto,sans-serif;font-weight:800">' + tm(x.at) + '</div>'
+        + '<div style="min-width:80px;font-family:Roboto,sans-serif;font-weight:800;font-size:14px">' + f(x.amount) + '</div>'
+        + '<div style="flex:1"><div><span style="color:' + s[2] + ';font-weight:700">' + s[0] + ' ' + s[1] + '</span>' + (x.pan ? ' · <span style="font-family:Roboto,sans-serif">••' + escapeHtml(x.pan) + '</span>' : '') + (x.card ? ' · ' + escapeHtml(x.card) : '') + '</div>'
+        + (x.link ? '<div style="margin-top:3px">' + LK(x) + '</div>' : '') + '</div></div>'; }).join('')
+    : '<div style="text-align:center;padding:30px;color:var(--muted)">مفيش عمليات' + (q || _smgrMach.only ? ' بالفلتر ده' : ' في اليوم ده') + '</div>';
 }
 
 // 🆕 v68: ─── الإقفال الإجباري للشيفت من المدير ───
