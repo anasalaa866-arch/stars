@@ -1046,7 +1046,7 @@ a{color:inherit;text-decoration:none}
       .pos-search-icon{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#9ca3af;font-size:18px;pointer-events:none}
       
       /* Quick actions row */
-      .pos-quick-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px 16px;background:var(--pos-bg);border-bottom:1px solid var(--pos-border)}
+      .pos-quick-actions{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:14px 16px;background:var(--pos-bg);border-bottom:1px solid var(--pos-border)}
       .pos-qa-tile{background:#f9fafb;border:1.5px solid #e5e7eb;border-radius:10px;padding:14px 8px;text-align:center;cursor:pointer;transition:all .15s;position:relative;font-family:inherit}
       .pos-qa-tile:hover{background:var(--pos-tile-bg);border-color:var(--muted);transform:translateY(-1px)}
       .pos-qa-tile:active{transform:scale(.97)}
@@ -1178,12 +1178,71 @@ a{color:inherit;text-decoration:none}
       .pos-pay-btn.mixed{background:#ea580c}
       .pos-pay-btn.mixed:hover{background:#c2410c}
       
+      /* 🎁 v965: شاشة الباندلز */
+      .pos-qa-bundles{background:#fffbeb;border-color:#fcd34d}
+      .pos-qa-bundles .pos-qa-label{color:#92400e}
+      #pos-bundles-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;padding:16px;font-family:Cairo,sans-serif}
+      .pbn-box{background:var(--bg);color:var(--text);max-width:1080px;height:100%;margin:0 auto;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-modal)}
+      .pbn-head{background:var(--card);border-bottom:1px solid var(--border);padding:14px 16px 12px;flex-shrink:0}
+      .pbn-title-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+      .pbn-title{font-size:18px;font-weight:800;flex:1;margin:0}
+      .pbn-close{width:44px;height:44px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:10px;font-size:22px;line-height:1;cursor:pointer}
+      .pbn-search-wrap{position:relative}
+      .pbn-search{width:100%;padding:13px 16px 13px 48px;background:var(--pos-input-bg);color:var(--pos-input-text);border:1.5px solid var(--border);border-radius:10px;font-family:inherit;font-size:16px;font-weight:600}
+      .pbn-search:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+      .pbn-clear{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;background:transparent;border:none;color:var(--muted);font-size:20px;cursor:pointer}
+      .pbn-filters{display:flex;gap:8px;margin-top:10px;align-items:center}
+      .pbn-chips{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none;min-width:0}
+      .pbn-chips::-webkit-scrollbar{display:none}
+      .pbn-chip{padding:8px 14px;min-height:40px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:99px;font-family:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;flex-shrink:0}
+      .pbn-chip.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+      .pbn-sort{min-height:40px;padding:6px 10px;background:var(--elev);color:var(--text);border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:13px;font-weight:700;flex-shrink:0}
+      .pbn-list{flex:1;overflow-y:auto;padding:12px 16px 20px;-webkit-overflow-scrolling:touch}
+      .pbn-info{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px}
+      .pbn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+      .pbn-card{background:var(--card);color:var(--text);border:1.5px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;text-align:right;font-family:inherit;cursor:pointer;width:100%}
+      .pbn-card:hover{border-color:#2563eb}
+      .pbn-card:active{transform:scale(.985)}
+      .pbn-card.in-cart{border-color:#16a34a}
+      .pbn-card.out .pbn-img,.pbn-card.out .pbn-name{opacity:.55}
+      .pbn-top{display:flex;gap:12px}
+      .pbn-img{width:76px;height:76px;border-radius:10px;object-fit:cover;background:#f3f4f6;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:32px}
+      .pbn-name{font-size:14px;font-weight:800;line-height:1.4;unicode-bidi:plaintext}
+      .pbn-ar{font-size:12px;color:var(--muted);font-weight:600;margin-top:2px;line-height:1.45}
+      .pbn-comps{font-size:12px;line-height:1.5;display:flex;flex-direction:column;gap:3px}
+      .pbn-comp{display:flex;gap:7px;align-items:baseline}
+      .pbn-comp b{font-family:Roboto,sans-serif;flex-shrink:0}
+      .pbn-comp span{unicode-bidi:plaintext;flex:1;min-width:0}
+      .pbn-comp em{font-style:normal;font-weight:700;color:var(--danger);flex-shrink:0}
+      .pbn-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto}
+      .pbn-price{font-size:19px;font-weight:800;font-family:Roboto,Cairo,sans-serif}
+      .pbn-old{font-size:13px;color:var(--muted);text-decoration:line-through;font-family:Roboto,Cairo,sans-serif}
+      .pbn-tag{font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:#dcfce7;color:#166534}
+      .pbn-stock{font-size:12px;font-weight:700;margin-inline-start:auto;color:var(--muted)}
+      .pbn-stock.zero{color:var(--danger)}
+      .pbn-incart{font-size:12px;font-weight:800;padding:2px 9px;border-radius:99px;background:#16a34a;color:#fff}
+      .pbn-card mark{background:#fde68a;color:#111;border-radius:3px;padding:0 1px}
+      .pbn-empty{text-align:center;padding:50px 20px;color:var(--muted);font-weight:600;font-size:14px}
+      .pbn-empty button{margin-top:14px}
+      .pbn-bar{background:var(--card);border-top:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+      .pbn-bar div{flex:1;font-size:14px;font-weight:700}
+      .pbn-done{min-height:46px;padding:10px 26px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer}
+      @media (max-width:600px){
+        #pos-bundles-modal{padding:0}
+        .pbn-box{border-radius:0}
+        .pbn-head{padding:10px 12px}
+        .pbn-list{padding:10px 12px 16px}
+        .pbn-grid{grid-template-columns:minmax(0,1fr)}
+        .pos-qa-label{font-size:11px}
+      }
+
       /* Mobile responsive */
       @media (max-width: 900px){
         .pos-main{grid-template-columns:1fr}
         .pos-cart{display:none;position:fixed;inset:58px 0 0 0;z-index:50;background:var(--pos-bg)}
         .pos-cart.mobile-open{display:flex}
-        .pos-quick-actions{grid-template-columns:repeat(4,1fr)}
+        .pos-quick-actions{grid-template-columns:repeat(5,1fr);gap:7px;padding:12px}
+        .pos-qa-tile{padding:12px 4px}
         .pos-products-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
         .pos-mobile-cart-fab{position:fixed;bottom:18px;left:18px;background:#1d4ed8;color:#fff;border:none;border-radius:99px;padding:14px 22px;font-family:inherit;font-weight:800;font-size:15px;box-shadow:0 4px 16px rgba(29,78,216,.4);cursor:pointer;display:flex;align-items:center;gap:8px;z-index:40}
       }
@@ -1239,6 +1298,10 @@ a{color:inherit;text-decoration:none}
         
         <!-- Quick Actions Tiles -->
         <div class="pos-quick-actions">
+          <div class="pos-qa-tile pos-qa-bundles" id="pos-qa-bundles" role="button" tabindex="0" onclick="posOpenBundles()" onkeydown="if(event.key==='Enter')posOpenBundles()">
+            <span class="pos-qa-icon">🎁</span>
+            <div class="pos-qa-label">الباندلز</div>
+          </div>
           <div class="pos-qa-tile" id="pos-qa-customer" onclick="posOpenCustomer()">
             <span class="pos-qa-icon">👤</span>
             <div class="pos-qa-label">عميل</div>
@@ -1584,6 +1647,34 @@ a{color:inherit;text-decoration:none}
     </div>
   </div>
   
+  <!-- 🎁 v965: الباندلز -->
+  <div id="pos-bundles-modal" style="display:none" onclick="if(event.target===this)posCloseBundles()">
+    <div class="pbn-box" role="dialog" aria-modal="true" aria-label="الباندلز">
+      <div class="pbn-head">
+        <div class="pbn-title-row">
+          <h3 class="pbn-title">🎁 الباندلز</h3>
+          <button class="pbn-close" onclick="posCloseBundles()" aria-label="إغلاق">×</button>
+        </div>
+        <div class="pbn-search-wrap">
+          <input type="text" id="pbn-search" class="pbn-search" placeholder="باندل أو صنف جواه أو باركود"
+                 autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="pbn-clear" id="pbn-clear" style="display:none" aria-label="مسح البحث">×</button>
+        </div>
+        <div class="pbn-filters">
+          <div class="pbn-chips" id="pbn-chips"></div>
+          <select class="pbn-sort" id="pbn-sort" aria-label="الترتيب">
+            <option value="sold">الأكثر مبيعاً</option>
+            <option value="saving">الأعلى توفيراً</option>
+            <option value="low">السعر: الأقل</option>
+            <option value="high">السعر: الأعلى</option>
+          </select>
+        </div>
+      </div>
+      <div class="pbn-list" id="pbn-list"></div>
+      <div class="pbn-bar"><div id="pbn-cart-sum"></div><button class="pbn-done" onclick="posCloseBundles()">تم</button></div>
+    </div>
+  </div>
+
   <!-- 🆕 v26: Held Orders Modal -->
   <div id="pos-held-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:1000;padding:14px;overflow-y:auto">
     <div style="background:var(--bg);max-width:600px;margin:0 auto;border-radius:14px;padding:20px;border:1px solid var(--gold)">
@@ -2630,7 +2721,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v964';
+const STARS_BUILD = 'v965';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -5853,6 +5944,7 @@ async function loadPosPage(){
 
     // 🆕 v29: جيب العروض النشطة وطبقها
     await posLoadOffers();
+    posLoadBundles();   // 🎁 v965 في الخلفية
     
     // 5. جرب رفع البيعات الـ pending
     if(_posIsOnline) posSyncPendingItems();
@@ -6477,7 +6569,9 @@ function posRenderProducts(filter = ''){
   }
   
   grid.innerHTML = `<div class="pos-products-grid">${items.map(p => {
-    const lowStock = (p.qty || 0) <= 0;
+    const _bnd = _posBundleById.get(String(p.variant_id));   // 🎁 v965: الباندل متاحه من مكوّناته
+    const avail = _bnd && _bnd.can != null ? _bnd.can : (p.qty || 0);
+    const lowStock = avail <= 0;
     // offer detection
     const offer = posGetOfferForProduct(p.product_id, p.variant_id);
     const originalPrice = parseFloat(p.price || 0);
@@ -6517,7 +6611,7 @@ function posRenderProducts(filter = ''){
       <div class="pos-product-tile-name">${fullName}</div>
       <div class="pos-product-tile-price-row">
         ${priceHtml}
-        <span class="pos-product-tile-stock ${stockClass}">${lowStock ? 'انتهى' : 'متوفر: '+ (p.qty||0)}</span>
+        <span class="pos-product-tile-stock ${stockClass}">${lowStock ? 'انتهى' : 'متوفر: '+ avail}</span>
       </div>
     </div>`;
   }).join('')}</div>`;
@@ -6904,8 +6998,191 @@ function posAddToCart(variantId){
   if(_posPromo) posRevalidatePromo();
 
   // 🆕 v54: refocus على الـ scan input بعد كل إضافة
-  setTimeout(() => $('pos-scan-input')?.focus(), 80);
+  //   (إلا لو شاشة الباندلز مفتوحة — الكاشير لسه بيختار)
+  setTimeout(() => { if(!_pbnOpen()) $('pos-scan-input')?.focus(); }, 80);
 }
+
+// ╔══════════════════════════════════════════════════════════════════╗
+// ║ 🎁 v965: زرار الباندلز — كل الباندلز في شاشة واحدة ببحث              ║
+// ╚══════════════════════════════════════════════════════════════════╝
+// السعر من نفس حسبة الكاشير (posComputeUnitPrice)، والمكوّنات والمتاح من
+// /api/pos/bundles. رصيد الباندل نفسه في شوبيفاي صفر دايماً، فالمتاح بيتحسب
+// من مكوّناته في المحل. محفوظة على الجهاز عشان تشتغل أوفلاين.
+let _posBundles = [], _posBundleById = new Map(), _posBundlesErr = '', _posBundlesBusy = false;
+let _pbnBrand = '', _pbnAvail = false;
+const _pbnOpen = () => { const m = $('pos-bundles-modal'); return !!m && m.style.display !== 'none'; };
+
+function _posBundlesApply(list){
+  _posBundles = Array.isArray(list) ? list : [];
+  _posBundleById = new Map(_posBundles.map(b => [String(b.variant_id), b]));
+}
+async function posLoadBundles(){
+  if(!_posStore || _posBundlesBusy) return;
+  _posBundlesBusy = true;
+  try{
+    const sid = String(_posStore.id);
+    if(!_posBundles.length){
+      try{ const c = await posDBGet('meta', 'bundles'); if(c?.value && c.storeId === sid) _posBundlesApply(c.value); }catch(e){}
+    }
+    if(_posIsOnline){
+      try{
+        const r = await apiFetch('/api/pos/bundles?storeId=' + sid);
+        if(!Array.isArray(r?.bundles)) throw new Error('رد غير متوقع من السيرفر');
+        _posBundlesApply(r.bundles); _posBundlesErr = '';
+        try{ await posDBPut('meta', { key:'bundles', value:_posBundles, storeId:sid }); }catch(e){}
+      }catch(e){ _posBundlesErr = e.message || 'خطأ'; console.warn('bundles load:', e.message); }
+    } else _posBundlesErr = 'مفيش نت';
+  }finally{ _posBundlesBusy = false; }
+  if(_pbnOpen()) _pbnRender();
+  else if(_posBundles.length) posRenderProducts(_posLastFilter || '');   // المتاح الحقيقي في شبكة المنتجات كمان
+}
+
+function posOpenBundles(){
+  if(_posTalabatMode){ toast('الباندلز مش بتتباع على طلبات، ارجع للوضع العادي الأول', 'warning'); return; }
+  $('pbn-search').value = ''; _pbnBrand = ''; _pbnAvail = false;
+  $('pos-bundles-modal').style.display = 'block';
+  $('pbn-list').scrollTop = 0;
+  posLoadBundles();
+  _pbnRender();
+  setTimeout(() => $('pbn-search').focus(), 60);
+}
+function posCloseBundles(){
+  $('pos-bundles-modal').style.display = 'none';
+  posRenderProducts(_posLastFilter || '');
+  setTimeout(() => $('pos-scan-input')?.focus(), 60);
+}
+
+// ── البحث ──
+const _pbnNorm = s => _normalizeText(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// غلطة إملائية واحدة (حرف زيادة/ناقص/غلط/متبدّل مع اللي جنبه)
+function _pbnNear(a, b){
+  if(Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while(i < a.length && i < b.length && a[i] === b[i]) i++;
+  if(i === a.length && i === b.length) return true;
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i)
+    || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+// بيرجّع درجة لكل باندل (0 = مش مطابق). كل كلمة لازم تتلاقى بأي ترتيب.
+function _pbnScore(x, toks, fuzzy){
+  let score = 0;
+  for(const t of toks){
+    const inName = x.nName.includes(t), start = (' ' + x.nName).includes(' ' + t);
+    if(start) score += 6;
+    else if(inName) score += 4;
+    else if(x.nComps.includes(t)) score += 2;
+    // الأرقام القصيرة (20 / 40 كبسولة) مابتدوّرش في الباركود وإلا كل حاجة هتطابق
+    else if(t.length >= 4 && x.codes.some(c => c.includes(t))) score += 2;
+    else if(fuzzy && t.length >= 4 && !/^\d+$/.test(t) && x.words.some(w => _pbnNear(w, t) || (w.length > t.length && _pbnNear(w.slice(0, t.length), t)))) score += 1;
+    else return 0;
+  }
+  return score;
+}
+function _pbnRows(){
+  const cat = new Map(_posCatalog.map(p => [String(p.variant_id), p]));
+  return _posBundles.map(b => {
+    const p = cat.get(String(b.variant_id)); if(!p) return null;
+    const comps = b.comps || [];
+    const name = (p.product_title || '') + (p.variant_title && p.variant_title !== 'Default Title' ? ' - ' + p.variant_title : '');
+    const price = posComputeUnitPrice(p).price, sep = comps.length && comps.every(c => c.price > 0) ? comps.reduce((a, c) => a + c.price * c.qty, 0) : 0;
+    const nName = _pbnNorm(name + ' ' + (b.title_ar || '')), nComps = _pbnNorm(comps.map(c => c.title + ' ' + (c.title_ar || '')).join(' ') + ' ' + (b.vendor || ''));
+    return { b, p, comps, name, price, saving:Math.max(0, sep - price), sep, nName, nComps, words:[...new Set((nName + ' ' + nComps).split(' '))],
+      codes:[p.sku, p.barcode, ...(p.extra_barcodes || []).map(x => x.barcode), ...comps.flatMap(c => [c.sku, c.barcode])].filter(Boolean).map(c => String(c).toLowerCase()) };
+  }).filter(Boolean);
+}
+function _pbnHl(text, toks){
+  const ts = toks.filter(Boolean).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length);
+  if(!ts.length) return escapeHtml(text);
+  return String(text || '').split(new RegExp('(' + ts.join('|') + ')', 'gi')).map((s, i) => i % 2 ? `<mark>${escapeHtml(s)}</mark>` : escapeHtml(s)).join('');
+}
+
+function _pbnRender(){
+  const list = $('pbn-list'); if(!list) return;
+  const q = $('pbn-search').value.trim(), toks = _pbnNorm(q).split(' ').filter(Boolean), all = _pbnRows();
+  $('pbn-clear').style.display = q ? '' : 'none';
+
+  // الماركات (الأكتر باندلز الأول) + المتاح
+  const br = new Map(); for(const x of all){ const v = String(x.b.vendor || '').trim(); if(v) br.set(v, (br.get(v) || 0) + 1); }
+  const brands = [...br].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  if(_pbnBrand && !br.has(_pbnBrand)) _pbnBrand = '';
+  $('pbn-chips').innerHTML = `<button class="pbn-chip ${_pbnAvail ? 'on' : ''}" data-avail="1" aria-pressed="${_pbnAvail}">المتاح في المحل</button>`
+    + (brands.length > 1 ? `<button class="pbn-chip ${_pbnBrand ? '' : 'on'}" data-brand="">كل الماركات</button>`
+      + brands.map(([v, n]) => `<button class="pbn-chip ${_pbnBrand === v ? 'on' : ''}" data-brand="${escapeAttr(v)}">${escapeHtml(v)} (${n})</button>`).join('') : '');
+
+  let rows = all.filter(x => (!_pbnBrand || String(x.b.vendor || '').trim() === _pbnBrand) && (!_pbnAvail || x.b.can > 0)), near = false;
+  if(toks.length){
+    const run = f => rows.map(x => ({ ...x, score:_pbnScore(x, toks, f) })).filter(x => x.score > 0);
+    let hit = run(false); if(!hit.length){ hit = run(true); near = hit.length > 0; }
+    rows = hit;
+  }
+  const sort = $('pbn-sort').value, by = { sold:(a, b) => (b.b.sold || 0) - (a.b.sold || 0), saving:(a, b) => b.saving - a.saving, low:(a, b) => a.price - b.price, high:(a, b) => b.price - a.price }[sort];
+  const out = x => x.b.can === 0 ? 1 : 0;
+  rows.sort((a, b) => out(a) - out(b) || (b.score || 0) - (a.score || 0) || by(a, b) || a.name.localeCompare(b.name));
+
+  const inCart = new Map(_posCart.map(c => [String(c.variantId), c.qty]));
+  const pcs = _posCart.reduce((s, c) => s + (parseInt(c.qty) || 0), 0);
+  $('pbn-cart-sum').textContent = pcs ? `السلة: ${pcs} قطعة، ${posCalcSubtotal().toFixed(0)} ج` : 'السلة فاضية';
+
+  if(!all.length){
+    list.innerHTML = `<div class="pbn-empty">${_posBundlesBusy ? 'جاري تحميل الباندلز...' : _posBundlesErr
+      ? `الباندلز ماتحمّلتش: ${escapeHtml(_posBundlesErr)}<br><button class="pbn-chip" data-retry="1">جرّب تاني</button>` : 'مفيش باندلز نشطة'}</div>`;
+    return;
+  }
+  if(!rows.length){
+    list.innerHTML = `<div class="pbn-empty">مفيش باندل مطابق${_pbnBrand || _pbnAvail ? ' مع الفلتر الحالي' : ''}<br><button class="pbn-chip" data-reset="1">اعرض كل الباندلز</button></div>`;
+    return;
+  }
+  list.innerHTML = `<div class="pbn-info">${near ? 'مفيش تطابق بالظبط، دي أقرب نتايج: ' : ''}${rows.length} باندل${_posBundlesErr ? ' (بيانات محفوظة، المتاح ممكن يكون قديم)' : ''}</div><div class="pbn-grid">` + rows.map(x => {
+    const can = x.b.can, n = inCart.get(String(x.b.variant_id)) || 0;
+    const was = Math.max(x.sep, parseFloat(x.p.price) || 0);
+    return `<button class="pbn-card ${can === 0 ? 'out' : ''} ${n ? 'in-cart' : ''}" data-vid="${escapeAttr(x.b.variant_id)}">
+      <div class="pbn-top">
+        ${x.p.image_url ? `<img class="pbn-img" src="${escapeAttr(x.p.image_url)}" loading="lazy" alt="">` : '<div class="pbn-img">🎁</div>'}
+        <div style="flex:1;min-width:0"><div class="pbn-name">${_pbnHl(x.name, toks)}</div>${x.b.title_ar ? `<div class="pbn-ar">${escapeHtml(x.b.title_ar)}</div>` : ''}</div>
+      </div>
+      ${x.comps.length ? `<div class="pbn-comps">${x.comps.map(c => `<div class="pbn-comp"><b>${c.qty}×</b><span>${_pbnHl(c.title, toks)}</span>${c.stock < c.qty ? `<em>${c.stock > 0 ? 'باقي ' + c.stock : 'خلص'}</em>` : ''}</div>`).join('')}</div>` : ''}
+      <div class="pbn-foot">
+        <span class="pbn-price">${x.price.toFixed(0)} ج</span>
+        ${was > x.price + 0.5 ? `<span class="pbn-old">${was.toFixed(0)} ج</span>` : ''}
+        ${x.saving >= 1 ? `<span class="pbn-tag">توفير ${x.saving.toFixed(0)} ج</span>` : ''}
+        ${n ? `<span class="pbn-incart">في السلة ${n}</span>` : ''}
+        <span class="pbn-stock ${can === 0 ? 'zero' : ''}">${can == null ? '' : can > 0 ? 'متاح ' + can : 'مش متاح في المحل'}</span>
+      </div>
+    </button>`; }).join('') + '</div>';
+}
+(function _pbnBind(){
+  const inp = $('pbn-search'); if(!inp) return;
+  let t = null;
+  const redraw = () => { $('pbn-list').scrollTop = 0; _pbnRender(); };
+  const add = vid => {
+    const p = _posCatalog.find(x => String(x.variant_id) === String(vid)); if(!p) return;
+    posAddToCart(p.variant_id); _pbnRender();
+    // الماوس/جهاز الباركود: المؤشر يفضل في البحث. اللمس لأ، عشان الكيبورد مايفتحش مع كل إضافة
+    if(matchMedia('(pointer:fine)').matches) inp.focus();
+  };
+  inp.oninput = () => { clearTimeout(t); t = setTimeout(redraw, 120); };
+  inp.onkeydown = e => {
+    if(e.key === 'Escape'){ posCloseBundles(); return; }
+    if(e.key !== 'Enter') return;
+    e.preventDefault(); clearTimeout(t);
+    // باركود الباندل نفسه = إضافة. باركود صنف جواه = بيعرض الباندلز اللي فيها الصنف
+    const hit = _posCatalogByBarcode[inp.value.trim()];
+    if(hit && _posBundleById.has(String(hit.variant_id))){ inp.value = ''; add(hit.variant_id); }
+    redraw(); inp.select();
+  };
+  $('pbn-clear').onclick = () => { inp.value = ''; redraw(); inp.focus(); };
+  $('pbn-sort').onchange = redraw;
+  $('pbn-chips').onclick = e => {
+    const c = e.target.closest('.pbn-chip'); if(!c) return;
+    if(c.dataset.avail) _pbnAvail = !_pbnAvail; else _pbnBrand = c.dataset.brand;
+    redraw();
+  };
+  $('pbn-list').onclick = e => {
+    const el = e.target.closest('button'); if(!el) return;
+    if(el.dataset.retry){ posLoadBundles(); _pbnRender(); }
+    else if(el.dataset.reset){ inp.value = ''; _pbnBrand = ''; _pbnAvail = false; redraw(); }
+    else if(el.dataset.vid) add(el.dataset.vid);
+  };
+})();
 
 function posRenderCart(){
   const container = $('pos-cart-items');
@@ -9444,6 +9721,7 @@ async function posForceRefresh(){
   if(!_posIsOnline){ toast('🔴 Offline - مش هتقدر تحدّث', 'warning'); return; }
   toast('🔄 جاري التحديث...', 'info');
   await loadPosCatalog();
+  posLoadBundles();   // 🎁 v965
   await posSyncPendingItems();
 }
 
