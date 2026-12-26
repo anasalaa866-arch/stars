@@ -19,6 +19,8 @@
 //  مع تحديث في الخلفية. يعني مش هتحتاج تزوّد رقم نسخة مع كل رفعة.
 // ═══════════════════════════════════════════════════════════════════
 const CACHE = 'cafelax-stars-v273';
+// 🖼️ صور الأصناف المصغّرة — الصفحة بتملاها (posWarmImages) وبتفضل مع كل تحديث
+const IMG_CACHE = 'cafelax-stars-img';
 
 // ⚠️ كل المسارات نسبية: الصفحة متستضافة تحت /stars/ على GitHub Pages،
 //    والمسار المطلق '/...' بيروح على الروت ويرجع 404 — وده اللي كان
@@ -43,7 +45,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter(n => n !== CACHE).map(n => {
+    await Promise.all(names.filter(n => n !== CACHE && n !== IMG_CACHE).map(n => {
       console.log('[SW] بيمسح كاش قديم:', n);
       return caches.delete(n);
     }));
@@ -66,7 +68,7 @@ self.addEventListener('fetch', event => {
 
   // ── الصفحة: الشبكة الأول ──
   if(isPage){
-    // ⚡ v241: النت الضعيف — بنستنى الشبكة 3 ثواني بس. لو اتأخرت، بنفتح النسخة
+    // ⚡ v241: النت الضعيف — بنستنى الشبكة أقل من ثانية بس. لو اتأخرت، بنفتح النسخة
     //   المحفوظة على طول، والشبكة بتكمّل في الخلفية وتحفظ النسخة الجديدة للمرة الجاية.
     event.respondWith((async () => {
       const netP = fetch(req, { cache: 'no-store' }).then(async net => {
@@ -80,7 +82,7 @@ self.addEventListener('fetch', event => {
       try{
         const cached = await caches.match(req) || await caches.match('./');
         if(!cached) return await netP;
-        const net = await Promise.race([netP, new Promise(r => setTimeout(() => r(null), 3000))]);
+        const net = await Promise.race([netP, new Promise(r => setTimeout(() => r(null), 800))]);
         return (net && net.ok) ? net : cached;
       }catch(e){
         // مفيش نت — هات آخر نسخة متكاشة
@@ -93,11 +95,27 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // ── صور الأصناف المصغّرة: من الجهاز، ولو مش محفوظة بتنزل مرة وتتحفظ ──
+  if(url.hostname === 'cdn.shopify.com' && url.searchParams.get('width') === '240'){
+    event.respondWith((async () => {
+      const cache = await caches.open(IMG_CACHE);
+      const hit = await cache.match(req.url, { ignoreVary: true });
+      if(hit) return hit;
+      try{
+        const res = await fetch(req.url, { mode:'cors', credentials:'omit', headers:{ Accept:'image/webp,*/*' } });
+        if(res.ok){ event.waitUntil(cache.put(req.url, res.clone()).catch(()=>{})); return res; }
+      }catch(e){}
+      return fetch(req);
+    })());
+    return;
+  }
+
   // ── باقي الملفات: الكاش الأول مع تحديث في الخلفية ──
   event.respondWith((async () => {
     const cached = await caches.match(req);
     const fetching = fetch(req).then(res => {
-      if(res && res.status === 200 && res.type === 'basic'){
+      if(res && ((res.status === 200 && res.type === 'basic')
+                 || /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname))){   // الخط كان بيأخّر أول رسم مع النت البطيء
         const copy = res.clone();   // لازم تتنسخ دلوقتي قبل ما الصفحة تقرا الرد
         caches.open(CACHE).then(c => c.put(req, copy).catch(()=>{}));
       }

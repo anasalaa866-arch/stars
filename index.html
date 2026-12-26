@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
+  Stars v966 — ⚡ كله محفوظ على الجهاز: فتح فوري، وتبديل طلبات يغيّر الأسعار بس (2026-12-26)
   Stars v242 — ⚙️ سؤال مصدر العميل من إعدادات أوردر برو (نص/إجابات/تشغيل) (2026-11-28)
   Stars v241 — 📶 النت الضعيف: مهلة لكل طلب، حالة نت حقيقية (🟢/🟠/🔴)، وضع طلبات فوري، PIN أوفلاين (2026-11-28)
   Stars v240 — 🚚 طلبات «محتاج شحن» في استلام المحل (2026-11-27)
@@ -2721,7 +2722,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v965';
+const STARS_BUILD = 'v966';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -2957,7 +2958,8 @@ async function api(path, opts = {}){
       signal: ctl ? ctl.signal : undefined
     });
   } catch(e) {
-    if(typeof netMarkBad === 'function') netMarkBad();
+    // ⚡ v966: تأخير طلب في الخلفية معناه نت بطيء، مش نت مقطوع
+    if(typeof netMarkBad === 'function' && !(opts.quiet && e && e.name === 'AbortError')) netMarkBad();
     const err = new Error(e && e.name === 'AbortError' ? 'النت بطيء — المهلة خلصت' : 'مفيش نت');
     err.offline = true;
     throw err;
@@ -2998,6 +3000,8 @@ async function api(path, opts = {}){
 async function apiFetch(path, method = 'GET', body = null, timeout){
   return api(path, { method, body, timeout });
 }
+// ⚡ v966: تحديث في الخلفية — مهلة طويلة، والتأخير مابيقلبش الجهاز Offline
+function apiQuiet(path){ return api(path, { timeout: 45000, quiet: true }); }
 
 // ===== ROLE SELECTOR =====
 // 🆕 v31: selectRole بقت no-op (الـ role بيتحدد من السيرفر بعد الـ login)
@@ -5670,6 +5674,19 @@ async function posDBBulkPut(storeName, values){
   });
 }
 
+// ⚡ v966: مسح وكتابة في عملية واحدة — لو الصفحة اتقفلت في النص المحفوظ القديم بيفضل سليم
+async function posDBReplaceAll(storeName, values){
+  const db = await posDBOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.clear();
+    for(const v of values) store.put(v);
+    tx.oncomplete = () => resolve(values.length);
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
+}
+
 async function posDBSearchByIndex(storeName, indexName, value){
   const db = await posDBOpen();
   return new Promise((resolve, reject) => {
@@ -5822,6 +5839,10 @@ async function loadPosPage(){
   window.addEventListener('online', posOnReconnect);
   window.addEventListener('offline', posUpdateOnlineIndicator);
   
+  // ⚡ v966: اعرض المحفوظ على الجهاز فوراً، وكل اللي تحت بيحدّثه في الخلفية
+  await posPaintFromDevice();
+  _posShiftState = (_posIsOnline && ROLE !== 'admin') ? 'checking' : 'ok';
+
   // 🆕 v59: check cash drawer session - لو الكاشير مفتوحش شيفت، نوريله modal
   // (المدير في cashier mode بيـ skip ده لأنه ممكن يدخل cashier mode بدون فتح شيفت رسمي)
   if(_posIsOnline && ROLE !== 'admin'){
@@ -5833,6 +5854,7 @@ async function loadPosPage(){
         // لو الكاشير قفل الـ modal بدون فتح شيفت، نسيب الـ POS بس بدون products
         const recheck = await apiFetch('/api/pos/sessions/current');
         if(!recheck?.hasOpen){
+          _posShiftState = 'closed';
           $('pos-products-grid').innerHTML = `
             <div style="padding:30px;text-align:center;color:var(--muted)">
               <div style="font-size:48px;opacity:.4">🔒</div>
@@ -5850,6 +5872,7 @@ async function loadPosPage(){
       console.warn('Session check failed:', e.message);
       // مش هـ نمنع الـ POS لو الـ check فشل عشان لو الـ backend مش deployed لسه
     }
+    _posShiftState = 'ok';
   }
   // 3. جيب المحلات (من cache لو offline)
   try {
@@ -5941,6 +5964,12 @@ async function loadPosPage(){
     posRenderProducts(_posLastFilter || '');
     if(window._posPinTimer) clearInterval(window._posPinTimer);
     window._posPinTimer = setInterval(posPinnedLoad, 60 * 1000);
+
+    // ⚡ v966: تحديث الأسعار والكميات كل 10 دقايق في الخلفية من غير ما الشاشة تتمسح
+    if(window._posCatTimer) clearInterval(window._posCatTimer);
+    window._posCatTimer = setInterval(() => {
+      if(_posIsOnline && !document.hidden) posCatalogFromServer().catch(()=>{});
+    }, 10 * 60 * 1000);
 
     // 🆕 v29: جيب العروض النشطة وطبقها
     await posLoadOffers();
@@ -6057,7 +6086,7 @@ let _posTalabatDeferred = false;
 let _posTalabatCode = '';   // 🆕 v99: كود الطلب على تطبيق طلبات
 let _posTalabatWin = '';    // 🪟 v234: رقم الشباك (# طلبات)
 let _talabatPendingPay = false; // 🆕 v100: تسجيل العميل إجباري قبل دفع طلبات
-async function posLoadTalabatPrices(){
+async function posTalPricesFromDevice(){
   try {
     const cached = await posDBGet('meta', 'talabatPrices');
     if(cached?.value) _talabatPrices = cached.value;
@@ -6066,20 +6095,80 @@ async function posLoadTalabatPrices(){
     if(cached?.ver != null) _talabatPriceVer = String(cached.ver);   // 🆕 v114
     if(cached?.tpro) _tproCfg = cached.tpro;                         // 🆕 v138
   } catch(e){}
-  if(_posIsOnline){
-    try {
-      const r = await apiFetch('/api/pos/talabat-prices');
-      _talabatPrices = (r && r.prices) || {};
-      if(r && r.divisor != null) _talabatDivisor = Number(r.divisor);
-      if(r && r.version != null) _talabatPriceVer = String(r.version);
-      if(r && r.tpro) _tproCfg = { enabled:!!r.tpro.enabled, pct:Number(r.tpro.pct)||15,
-                                   days:Array.isArray(r.tpro.days)?r.tpro.days:[23,24,25] };   // 🆕 v138
+}
+let _talLoading = null;
+function posLoadTalabatPrices(){
+  // ⚡ v966: طلب واحد في المرة، مهما اتداس على الزرار
+  if(!_talLoading) _talLoading = _posLoadTalabatPrices().finally(() => { _talLoading = null; });
+  return _talLoading;
+}
+async function _posLoadTalabatPrices(){
+  if(!Object.keys(_talabatPrices || {}).length) await posTalPricesFromDevice();
+  if(!_posIsOnline) return;
+  try {
+    const r = await apiQuiet('/api/pos/talabat-prices');
+    if(!r || !r.prices || typeof r.prices !== 'object') throw new Error('رد غير متوقع من السيرفر');
+    const at = Date.now();
+    const tpro = r.tpro ? { enabled:!!r.tpro.enabled, pct:Number(r.tpro.pct)||15,
+                            days:Array.isArray(r.tpro.days)?r.tpro.days:[23,24,25] } : _tproCfg;   // 🆕 v138
+    const divisor = r.divisor != null ? Number(r.divisor) : _talabatDivisor;
+    const ver = r.version != null ? String(r.version) : _talabatPriceVer;
+    _talabatPriceVer = ver; _talabatPricesAt = at; _talabatStale = false;
+    _posApplyLive(() => {
+      _talabatPrices = r.prices; _talabatDivisor = divisor; _tproCfg = tpro;
       if(!_tproAvailable()) _posTproOn = false;      // الاتفاق اتقفل أو اليوم عدّى
-      _talabatPricesAt = Date.now(); _talabatStale = false;
-      await posDBPut('meta', { key:'talabatPrices', value:_talabatPrices, divisor:_talabatDivisor,
-                               savedAt:_talabatPricesAt, ver:_talabatPriceVer, tpro:_tproCfg });
-    } catch(e){ _talabatStale = true; console.warn('talabat prices:', e.message); }
+      _tproSyncBtn();
+    });
+    await posDBPut('meta', { key:'talabatPrices', value:r.prices, divisor, savedAt:at, ver, tpro });
+  } catch(e){ _talabatStale = true; console.warn('talabat prices:', e.message); }
+  _talBanner();
+}
+
+// ⚡ v966: أي سعر جديد جاي من الخلفية بيدخل من هنا — السلة والمربعات بتتعدّل في مكانها.
+//   لو الكاشير في نص الدفع بنستنى، عشان المبلغ اللي اتقال للعميل مايتغيّرش.
+let _posSaleBusy = false;
+function _posPaying(){
+  if(_posSaleBusy || document.getElementById('_talpay-ov')) return true;
+  return ['pos-cash-modal','pos-ref-modal','pos-mixed-modal','pos-pin-modal'].some(id => {
+    const m = $(id); return m && m.style.display && m.style.display !== 'none'; });
+}
+const _posLiveQueue = [];
+let _posLiveTimer = null;
+function _posApplyLive(fn){ _posLiveQueue.push(fn); _posLiveFlush(); }
+function _posLiveFlush(){
+  if(_posLiveTimer){ clearTimeout(_posLiveTimer); _posLiveTimer = null; }
+  if(!_posLiveQueue.length) return;
+  if(_posPaying()){ _posLiveTimer = setTimeout(_posLiveFlush, 1000); return; }
+  const priceOf = c => { const p = _posCatalog.find(x => x.variant_id === c.variantId); return p ? _posLivePrice(p) : null; };
+  const before = _posCart.map(priceOf);
+  while(_posLiveQueue.length) _posLiveQueue.shift()();
+  let changed = 0;
+  _posCart.forEach((c, i) => {
+    if(c.service || !before[i]) return;
+    const now = priceOf(c);
+    // بس اللي سعره كان سعر السيستم واتغيّر
+    if(!now || now.price === before[i].price || Number(c.unitPrice) !== before[i].price) return;
+    _posSetItemPrice(c, now); changed++;
+  });
+  if(changed){
+    posRenderCart();
+    if(_posPromo) posRevalidatePromo();
+    toast(`🏷️ سعر ${changed === 1 ? 'صنف' : changed + ' أصناف'} في السلة اتحدّث`, 'warning');
   }
+  posRenderProducts(_posLastFilter || '');
+}
+// السعر النهائي دلوقتي حسب الوضع (عرض / طلبات / برو)
+function _posLivePrice(product){
+  const r = posComputeUnitPrice(product);
+  return _posTalabatMode ? { price: _tproPrice(r.price), base: r.price }
+                         : { price: r.price, base: null, offer: r.offer || null, orig: parseFloat(product.price) || 0 };
+}
+function _posSetItemPrice(c, lp){
+  c.unitPrice = lp.price;
+  c.talBase = lp.base;                                   // 🆕 v138: السعر قبل خصم برو
+  c.offerId = lp.offer ? lp.offer.offerId : null;        // وضع طلبات يلغي العروض
+  c.offerName = lp.offer ? lp.offer.offerName : null;
+  c.originalPrice = lp.offer ? lp.orig : null;
 }
 
 // 🆕 v117: تنبيه "اقفل على طلبات" — بيفضل ظاهر لحد ما الكاشير يقفله
@@ -6108,20 +6197,19 @@ function posShowTalabatClose(items){
 //   تتنشر أسعار جديدة، الجهاز بيجيبها فوراً من غير ما يستنى تفعيل الوضع.
 //   مفيش نت → بيفضل بايع بالأسعار القديمة والبانر بيحذّر.
 async function posWatchTalabatPrices(){
-  if(!_posIsOnline){ _talabatStale = true; return; }
+  if(!_posIsOnline){ _talabatStale = true; _talBanner(); return; }
   try{
-    const r = await apiFetch('/api/pos/talabat-price-version');
+    const r = await apiQuiet('/api/pos/talabat-price-version');
     const v = r && r.version != null ? String(r.version) : null;
     if(v == null) return;
     if(_talabatPriceVer == null){ _talabatPriceVer = v; return; }
-    if(v !== _talabatPriceVer){
+    if(v !== _talabatPriceVer || _talabatStale){   // ⚡ v966: آخر تحديث فشل → جرّب تاني
       console.log('[v114] أسعار طلبات اتغيّرت:', _talabatPriceVer, '→', v);
       await posLoadTalabatPrices();
-      // 🔇 v767: الكاشير مايشوفش حاجة. الأسعار بتتحدّث في السكوت —
-      //   التوست كان بيطلع مع كل رفعة وهو بيبيع، وده بيعلّمه يتجاهله.
-      if(_posTalabatMode) posSetTalabatMode(true);
+      // 🔇 v767: من غير توست — السلة والمربعات بيتعدّلوا في مكانهم
     }
-  }catch(e){ _talabatStale = true; }
+    _talBanner();
+  }catch(e){ _talabatStale = true; _talBanner(); }
 }
 setInterval(posWatchTalabatPrices, 60 * 1000);
 posLoadServiceSku(); setInterval(posLoadServiceSku, 10 * 60 * 1000);
@@ -6136,32 +6224,30 @@ async function posLoadOffers(){
   try {
     const cached = await posDBGet('meta', 'storeOffers');
     if(cached?.value){
-      _posOffers = cached.value;
-      _posOffersFetchedAt = cached.savedAt;
-      posRenderProducts(); // rerender عشان الأسعار تتحدث
+      if(!_posOffersFetchedAt){ _posOffers = cached.value; _posOffersFetchedAt = cached.savedAt; }
+      posRenderProducts(_posLastFilter || '');
     }
   } catch(e){}
   
   // لو online، حدّث
   if(_posIsOnline){
     try {
-      const r = await apiFetch('/api/pos/active-offers/' + _posStore.id);
-      _posOffers = r?.offers || {};
+      const r = await apiQuiet('/api/pos/active-offers/' + _posStore.id);
+      const offers = r?.offers || {}, had = Object.keys(_posOffers || {}).length;
       _posOffersFetchedAt = Date.now();
+      _posApplyLive(() => { _posOffers = offers; });
       
       // cache
       await posDBPut('meta', { 
         key: 'storeOffers', 
-        value: _posOffers, 
+        value: offers, 
         savedAt: _posOffersFetchedAt 
       });
       
-      const count = Object.keys(_posOffers).length;
-      if(count > 0){
+      const count = Object.keys(offers).length;
+      if(count > 0 && count !== had){
         toast(`🏷️ ${count} منتج عليه عرض`, 'info');
       }
-      
-      posRenderProducts();
     } catch(e) {
       console.warn('offers load failed:', e.message);
     }
@@ -6187,7 +6273,8 @@ function posGetOfferForProduct(productId, variantId){
 // 🆕 v22: لما النت يرجع
 async function posOnReconnect(){
   posUpdateOnlineIndicator();
-  toast('🟢 النت رجع - جاري الرفع...', 'info');
+  // ⚡ v966: نقول كده بس لو فيه بيعات مستنية فعلاً — المؤشر فوق كفاية
+  try{ if((await posDBGetAll('pendingSales')).length) toast('🟢 النت رجع - جاري الرفع...', 'info'); }catch(e){}
   await posSyncPendingItems();
   // 🆕 v29: حدّث العروض
   posLoadOffers().catch(()=>{});
@@ -6315,6 +6402,7 @@ async function posConfirmOpenShift(){
     
     if(r?.session){
       window._posCurrentSession = r.session;
+      if(_posShiftState === 'closed'){ _posShiftState = 'ok'; loadPosPage(); }   // ⚡ v966
       toast('✅ تم فتح الشيفت', 'success');
       document.getElementById('pos-open-shift-modal')?.remove();
       
@@ -6442,51 +6530,106 @@ async function posConfirmCloseShift(){
 
 async function loadPosCatalog(){
   if(!_posStore) return;
-  
-  // 1. حمّل من IndexedDB أولاً (سريع)
+  if(!_posCatalog.length) await posCatalogFromDevice();
+  if(_posIsOnline) await posCatalogFromServer(true);
+  else if(!_posCatalog.length) toast('🔴 Offline + مفيش بيانات محلية', 'error');
+}
+
+// ⚡ v966: المحفوظ على الجهاز
+async function posCatalogFromDevice(){
   try {
     const cached = await posDBGetAll('catalog');
-    if(cached.length){
-      _posCatalog = cached;
-      _posBuildBarcodeIndex();
-      posRenderProducts();
-      
-      // عرض إنه من cache
-      const meta = await posDBGet('meta', 'catalogLastSync');
-      const ago = meta ? Math.round((Date.now() - meta.value) / 60000) : null;
-      if(ago != null && ago > 0){
-        toast(`📦 ${_posCatalog.length} منتج (آخر تحديث: من ${ago} دقيقة)`, 'info');
-      }
+    if(!cached.length) return false;
+    // IndexedDB بيرجّعهم بترتيب الرقم — نرجّع ترتيب السيرفر
+    cached.sort((a, b) => (a._i ?? 0) - (b._i ?? 0));
+    _posCatalog = cached;
+    _posBuildBarcodeIndex();
+    return true;
+  } catch(e){ return false; }
+}
+
+// ⚡ v966: التحديث من السيرفر — بيغيّر اللي اتغيّر بس، من غير ما يمسح الشاشة
+let _posCatBusy = null;
+function posCatalogFromServer(tell){
+  if(!_posCatBusy) _posCatBusy = _posCatalogFromServer(tell).finally(() => { _posCatBusy = null; });
+  return _posCatBusy;
+}
+async function _posCatalogFromServer(tell){
+  try {
+    const r = await apiQuiet('/api/pos/catalog?storeId=' + _posStore.id);
+    const products = r?.products || [];
+    if(!products.length) return;
+    products.forEach((p, i) => { p._i = i; });
+    const same = JSON.stringify(products) === JSON.stringify(_posCatalog);
+    if(!same){
+      await posDBReplaceAll('catalog', products).catch(e => console.warn('catalog save:', e?.message));
+      _posApplyLive(() => { _posCatalog = products; _posBuildBarcodeIndex(); });
     }
-  } catch(e){}
-  
-  // 2. لو online، حدّث من السيرفر في الخلفية
-  if(_posIsOnline){
-    try {
-      const r = await apiFetch('/api/pos/catalog?storeId=' + _posStore.id);
-      const products = r?.products || [];
-      
-      if(products.length){
-        // امسح القديم وضيف الجديد
-        await posDBClear('catalog');
-        await posDBBulkPut('catalog', products);
-        
-        // index
-        _posCatalog = products;
-        _posBuildBarcodeIndex();
-        
-        await posDBPut('meta', { key: 'catalogLastSync', value: Date.now() });
-        
-        posRenderProducts();
-        toast(`✅ ${products.length} منتج محدّث`, 'success');
-      }
-    } catch(e) {
-      console.warn('catalog refresh failed:', e.message);
-      // مفيش مشكلة، هنستخدم الـ cache
-    }
-  } else if(!_posCatalog.length){
-    toast('🔴 Offline + مفيش بيانات محلية', 'error');
+    await posDBPut('meta', { key: 'catalogLastSync', value: Date.now() });
+    posWarmImages(products);
+  } catch(e) {
+    console.warn('catalog refresh failed:', e.message);
+    if(!tell || !_posCatalog.length) return;
+    const meta = await posDBGet('meta', 'catalogLastSync').catch(() => null);
+    const mins = meta ? Math.round((Date.now() - meta.value) / 60000) : null;
+    toast(`⚠️ شغالين بالمحفوظ على الجهاز${mins != null ? ' (من ' + (mins < 60 ? mins + ' دقيقة' : Math.round(mins/60) + ' ساعة') + ')' : ''} — الأسعار والكميات لسه ماتحدّثتش`, 'warning');
   }
+}
+
+// ⚡ v966: أول ما الصفحة تفتح — المحل والأصناف والعروض وأسعار طلبات من الجهاز
+let _posShiftState = 'ok';     // checking | ok | closed
+async function posPaintFromDevice(){
+  try{
+    if(!_posStore && ROLE !== 'admin'){
+      const st = await posDBGet('meta', 'stores');
+      if(st?.value?.length) _posStore = st.value[0];
+    }
+    if(!_posStore) return;
+    $('pos-store-name').textContent = '🏪 ' + _posStore.name;
+    if(!_posCatalog.length && !(await posCatalogFromDevice())) return;
+    const [off, pin, bnd] = await Promise.all(['storeOffers', 'pinned', 'bundles'].map(k => posDBGet('meta', k).catch(() => null)));
+    if(!_posOffersFetchedAt && off?.value){ _posOffers = off.value; _posOffersFetchedAt = off.savedAt; }
+    if(!_posPinned.length && Array.isArray(pin?.value)) _posPinnedApply(pin.value);
+    if(!_posBundles.length && bnd?.value && bnd.storeId === String(_posStore.id)) _posBundlesApply(bnd.value);
+    if(!Object.keys(_talabatPrices || {}).length) await posTalPricesFromDevice();
+    posRenderProducts(_posLastFilter || '');
+    setupPosScanInput();
+  }catch(e){ console.warn('[v966] paint:', e.message); }
+}
+
+// ⚡ v966: صور الأصناف — نسخة صغيرة على قد المربع بدل الأصل (2048 بكسل)
+function posThumb(url){
+  const u = String(url || '');
+  if(!/^https:\/\/cdn\.shopify\.com\//.test(u) || /[?&]width=/.test(u)) return u;
+  return u + (u.includes('?') ? '&' : '?') + 'width=240';
+}
+// بتتحفظ كلها على الجهاز بالراحة في الخلفية. الـ Service Worker بيقرا من نفس المكان.
+const POS_IMG_CACHE = 'cafelax-stars-img';     // ⚠️ نفس الاسم في service-worker.js
+let _posWarmBusy = false;
+async function posWarmImages(products){
+  if(_posWarmBusy || !('caches' in window)) return;
+  _posWarmBusy = true;
+  try{
+    const cache = await caches.open(POS_IMG_CACHE);
+    const want = new Set();
+    for(const v of _posPinned){ const p = products.find(x => String(x.variant_id) === v); if(p?.image_url) want.add(posThumb(p.image_url)); }
+    for(const p of products) if(p.image_url) want.add(posThumb(p.image_url));
+    const have = new Set();
+    for(const q of await cache.keys()){ if(want.has(q.url)) have.add(q.url); else await cache.delete(q, { ignoreVary:true }); }
+    const todo = [...want].filter(u => u.startsWith('https://cdn.shopify.com/') && !have.has(u));
+    let i = 0, fails = 0;
+    const worker = async () => {
+      while(i < todo.length && fails < 5 && _posIsOnline){
+        const u = todo[i++];
+        try{
+          const res = await fetch(u, { mode:'cors', credentials:'omit', priority:'low', headers:{ Accept:'image/webp,*/*' } });
+          if(res.ok){ await cache.put(u, res); fails = 0; } else if(res.status >= 500) fails++;
+        }catch(e){ fails++; }
+      }
+    };
+    await Promise.all([worker(), worker()]);
+  }catch(e){ console.warn('[v966] images:', e.message); }
+  finally{ _posWarmBusy = false; }
 }
 
 // ╔══════════════════════════════════════════════════════════════════╗
@@ -6514,7 +6657,7 @@ async function posPinnedLoad(){
   }
   if(!_posIsOnline || !_posStore) return;
   try{
-    const r = await apiFetch('/api/pos/pinned?storeId=' + _posStore.id);
+    const r = await apiQuiet('/api/pos/pinned?storeId=' + _posStore.id);
     if(!r || !Array.isArray(r.pinned)) return;
     const before = _posPinned.join(',');
     _posPinnedApply(r.pinned);
@@ -6527,7 +6670,7 @@ async function posPinnedLoad(){
 function posRenderProducts(filter = ''){
   const grid = $('pos-products-grid');
   const sectionTitle = $('pos-products-section-title');
-  if(!grid) return;
+  if(!grid || _posShiftState === 'closed') return;   // ⚡ v966: رسالة «مفيش شيفت» تفضل ظاهرة
 
   _posLastFilter = filter;
   let items = _posCatalog;
@@ -6568,53 +6711,63 @@ function posRenderProducts(filter = ''){
     return;
   }
   
-  grid.innerHTML = `<div class="pos-products-grid">${items.map(p => {
-    const _bnd = _posBundleById.get(String(p.variant_id));   // 🎁 v965: الباندل متاحه من مكوّناته
-    const avail = _bnd && _bnd.can != null ? _bnd.can : (p.qty || 0);
-    const lowStock = avail <= 0;
-    // offer detection
-    const offer = posGetOfferForProduct(p.product_id, p.variant_id);
-    const originalPrice = parseFloat(p.price || 0);
-    const finalPrice = offer ? parseFloat(offer.offerPrice) : originalPrice;
-    
-    const priceHtml = offer
-      ? `<div>
-           <span class="pos-product-tile-price offer">${finalPrice.toFixed(0)} ج</span>
-           <span class="pos-product-tile-price-old">${originalPrice.toFixed(0)} ج</span>
-         </div>`
-      : `<span class="pos-product-tile-price">${originalPrice.toFixed(0)} ج</span>`;
-    
-    const offerBadge = offer
-      ? `<span class="pos-product-tile-offer-badge">🏷️ ${escapeHtml((offer.offerName||'عرض').slice(0,12))}</span>`
-      : '';
-    
-    const imgHtml = p.image_url
-      ? `<img src="${escapeHtml(p.image_url)}" class="pos-product-tile-img" loading="lazy" alt="">`
-      : `<div class="pos-product-tile-img-placeholder">📦</div>`;
-    
-    const stockClass = lowStock ? 'zero' : '';
-    const tileClasses = ['pos-product-tile'];
-    if(lowStock) tileClasses.push('low-stock');
-    if(offer) tileClasses.push('has-offer');
-    // ⭐ v829: علامة الصنف المثبّت من مدير المحل
-    const isPinned = _posPinnedSet.has(String(p.variant_id));
-    if(isPinned) tileClasses.push('is-pinned');
-    const pinStar = isPinned
-      ? `<span class="pos-product-tile-pin" title="مثبّت من مدير المحل">⭐</span>` : '';
-    
-    const fullName = `${escapeHtml(p.product_title || '')}${p.variant_title ? ' - ' + escapeHtml(p.variant_title) : ''}`;
-    
-    return `<div class="${tileClasses.join(' ')}" onclick="posAddToCart('${p.variant_id}')" title="${fullName}">
-      ${pinStar}
-      ${offerBadge}
-      ${imgHtml}
-      <div class="pos-product-tile-name">${fullName}</div>
+  // ⚡ v966: المربع بيفضل مكانه وبتتغيّر كتابته بس — الصورة مابتتلمسش
+  let wrap = grid.firstElementChild;
+  if(!wrap || !wrap._tiles){
+    wrap = document.createElement('div');
+    wrap.className = 'pos-products-grid';
+    wrap._tiles = new Map();
+    grid.replaceChildren(wrap);
+  }
+  const old = wrap._tiles, next = new Map();
+  for(const p of items){
+    const id = String(p.variant_id), t = _posTileParts(p);
+    let el = old.get(id);
+    if(!el || el._img !== t.img){
+      el = document.createElement('div');
+      el.innerHTML = `<span style="display:contents"></span>${t.img}<span style="display:contents"></span>`;
+      el._img = t.img;
+      el.onclick = () => posAddToCart(p.variant_id);
+    }
+    if(el._sig !== t.sig){
+      el._sig = t.sig;
+      el.className = t.cls; el.title = t.name;
+      el.firstElementChild.innerHTML = t.top;
+      el.lastElementChild.innerHTML = t.body;
+    }
+    next.set(id, el);
+  }
+  wrap._tiles = next;
+  const els = [...next.values()];
+  if(els.length !== wrap.children.length || els.some((e, i) => wrap.children[i] !== e)) wrap.replaceChildren(...els);
+}
+
+function _posTileParts(p){
+  const _bnd = _posBundleById.get(String(p.variant_id));   // 🎁 v965: الباندل متاحه من مكوّناته
+  const avail = _bnd && _bnd.can != null ? _bnd.can : (p.qty || 0);
+  const lowStock = avail <= 0;
+  // ⚡ v966: نفس حسبة السلة — في وضع طلبات المربع بيعرض سعر طلبات
+  const lp = _posLivePrice(p), offer = lp.offer || null;
+  const priceHtml = offer
+    ? `<div>
+         <span class="pos-product-tile-price offer">${lp.price.toFixed(0)} ج</span>
+         <span class="pos-product-tile-price-old">${lp.orig.toFixed(0)} ج</span>
+       </div>`
+    : `<span class="pos-product-tile-price"${_posTalabatMode ? ' style="color:#FF5A00"' : ''}>${Number(Number(lp.price).toFixed(2))} ج</span>`;
+  const isPinned = _posPinnedSet.has(String(p.variant_id));   // ⭐ v829
+  const cls = ['pos-product-tile', lowStock && 'low-stock', offer && 'has-offer', isPinned && 'is-pinned'].filter(Boolean).join(' ');
+  const name = `${p.product_title || ''}${p.variant_title ? ' - ' + p.variant_title : ''}`;
+  const top = (isPinned ? `<span class="pos-product-tile-pin" title="مثبّت من مدير المحل">⭐</span>` : '')
+    + (offer ? `<span class="pos-product-tile-offer-badge">🏷️ ${escapeHtml((offer.offerName||'عرض').slice(0,12))}</span>` : '');
+  const img = p.image_url
+    ? `<img src="${escapeHtml(posThumb(p.image_url))}" class="pos-product-tile-img" loading="lazy" alt="">`
+    : `<div class="pos-product-tile-img-placeholder">📦</div>`;
+  const body = `<div class="pos-product-tile-name">${escapeHtml(name)}</div>
       <div class="pos-product-tile-price-row">
         ${priceHtml}
-        <span class="pos-product-tile-stock ${stockClass}">${lowStock ? 'انتهى' : 'متوفر: '+ avail}</span>
-      </div>
-    </div>`;
-  }).join('')}</div>`;
+        <span class="pos-product-tile-stock ${lowStock ? 'zero' : ''}">${lowStock ? 'انتهى' : 'متوفر: '+ avail}</span>
+      </div>`;
+  return { cls, name, top, img, body, sig: cls + '|' + name + '|' + top + body };
 }
 
 // 🆕 v54: يخلي الـ scan input دايماً في الـ focus
@@ -6750,40 +6903,21 @@ function posComputeUnitPrice(product){
 //   من الصبح كان بيفضل بايع بأسعار قديمة في صمت.
 // ⚡ v241: التحويل فوري بالأسعار المحفوظة على الجهاز، والتحديث من السيرفر في الخلفية
 //   (كان بيستنى السيرفر الأول، فمع النت الضعيف الزرار كان بيعلّق)
+// ⚡ v966: الأسعار كلها محفوظة ومحمّلة من فتح الصفحة. التبديل بيغيّر الأرقام بس.
 async function posToggleTalabat(){
   const turningOn = !_posTalabatMode;
-  if(turningOn && !Object.keys(_talabatPrices || {}).length){
-    try{ const c = await posDBGet('meta', 'talabatPrices'); if(c?.value){ _talabatPrices = c.value; if(c.divisor != null) _talabatDivisor = c.divisor; if(c.savedAt) _talabatPricesAt = c.savedAt; if(c.ver != null) _talabatPriceVer = String(c.ver); if(c.tpro) _tproCfg = c.tpro; } }catch(e){}
-  }
+  if(turningOn && !Object.keys(_talabatPrices || {}).length) await posTalPricesFromDevice();
   posSetTalabatMode(turningOn);
-  if(turningOn && _posIsOnline){
-    const ver0 = _talabatPriceVer, at0 = _talabatPricesAt;
-    posLoadTalabatPrices().then(() => {
-      if(_posTalabatMode && (_talabatPriceVer !== ver0 || _talabatPricesAt !== at0)) posSetTalabatMode(true, true);
-    }).catch(e => console.warn('talabat refresh:', e.message));
-  }
+  if(turningOn && _posIsOnline) posLoadTalabatPrices();
 }
 function posSetTalabatMode(on, quiet){
   _posTalabatMode = on;
   if(!on) _posTproOn = false;                   // 🆕 v138: خصم برو تبع وضع طلبات بس
   // أعد تسعير السلة
   _posCart.forEach(c => {
+    if(c.service) return;                       // ⚡ v966: مبلغ الصيانة مكتوب بالإيد، مالوش سعر كتالوج
     const p = _posCatalog.find(x => x.variant_id === c.variantId);
-    const orig = p ? (parseFloat(p.price)||0) : (c.originalPrice || c.unitPrice);
-    if(on){
-      const vid = String(c.variantId);
-      const talBase = _talabatPrices[vid] != null ? _talabatPrices[vid] : _talFallbackPrice(orig);
-      c.talBase = talBase;                      // 🆕 v138: السعر قبل خصم برو
-      c.unitPrice = _tproPrice(talBase);
-      c.offerId = null; c.offerName = null; c.originalPrice = null; // وضع طلبات يلغي العروض
-    } else {
-      const offer = p ? posGetOfferForProduct(p.product_id, p.variant_id) : null;
-      c.unitPrice = offer ? parseFloat(offer.offerPrice) : orig;
-      c.talBase = null;                         // 🆕 v138
-      c.offerId = offer ? offer.offerId : null;
-      c.offerName = offer ? offer.offerName : null;
-      c.originalPrice = offer ? orig : null;
-    }
+    _posSetItemPrice(c, _posLivePrice(p || { variant_id:c.variantId, product_id:c.productId, price:c.originalPrice || c.unitPrice }));
   });
   // UI
   const btn = $('pos-talabat-toggle');
@@ -6792,25 +6926,26 @@ function posSetTalabatMode(on, quiet){
     btn.textContent = on ? '↩️ رجوع للوضع العادي' : '🛵 وضع طلبات';   // 🆕 v98: النص يتغيّر منعاً للّغبطة
     btn.title = on ? 'اضغط للرجوع لأسعار المحل العادية' : 'وضع طلبات — تسعير بأسعار طلبات';
   }
-  const banner = $('pos-talabat-banner');
-  if(banner){
-    banner.style.display = on ? 'block' : 'none';
-    if(on){
-      // 🆕 v113/v114: وقت آخر تحديث + تحذير لو مفيش نت
-      const mins = _talabatPricesAt ? Math.floor((Date.now() - _talabatPricesAt) / 60000) : null;
-      const age = mins == null ? 'مش محدّثة' : (mins < 1 ? 'محدّثة دلوقتي' : (mins < 60 ? `من ${mins} دقيقة` : `من ${Math.floor(mins/60)} ساعة`));
-      const stale = (mins != null && mins > 120) || _talabatStale;
-      // 🔒 v139: النسبة مش بتتعرض للكاشير — معلومة تجارية. حداثة الأسعار بس.
-      banner.innerHTML = `🛵 وضع طلبات مُفعّل — التسعير بأسعار طلبات `
-        + `<span style="opacity:.85;font-weight:600">· الأسعار ${age}${stale ? ' ⚠️' : ''}</span>`
-        + (_talabatStale ? `<div style="font-size:11px;font-weight:700;margin-top:2px">⚠️ مفيش نت — الأسعار ممكن تكون قديمة</div>` : '');
-    }
-  }
+  _talBanner();
   _tproSyncBtn();                                      // 🆕 v138
   document.body.classList.toggle('talabat-active', on); // 🆕 v103: ثيم برتقالي
   posRenderCart();
-  if(typeof posRenderProducts === 'function') posRenderProducts();
+  posRenderProducts(_posLastFilter || '');
   if(!quiet) toast(on ? '🛵 وضع طلبات مُفعّل' : '↩️ رجع للوضع العادي', on ? 'warning' : 'info');
+}
+function _talBanner(){
+  const banner = $('pos-talabat-banner');
+  if(!banner) return;
+  banner.style.display = _posTalabatMode ? 'block' : 'none';
+  if(!_posTalabatMode) return;
+  // 🆕 v113/v114: وقت آخر تحديث + تحذير لو التحديث مانفعش
+  const mins = _talabatPricesAt ? Math.floor((Date.now() - _talabatPricesAt) / 60000) : null;
+  const age = mins == null ? 'مش محدّثة' : (mins < 1 ? 'محدّثة دلوقتي' : (mins < 60 ? `من ${mins} دقيقة` : `من ${Math.floor(mins/60)} ساعة`));
+  const stale = (mins != null && mins > 120) || _talabatStale;
+  // 🔒 v139: النسبة مش بتتعرض للكاشير — معلومة تجارية. حداثة الأسعار بس.
+  banner.innerHTML = `🛵 وضع طلبات مُفعّل — التسعير بأسعار طلبات `
+    + `<span style="opacity:.85;font-weight:600">· الأسعار ${age}${stale ? ' ⚠️' : ''}</span>`
+    + (_talabatStale ? `<div style="font-size:11px;font-weight:700;margin-top:2px">⚠️ التحديث ماوصلش — الأسعار ممكن تكون قديمة</div>` : '');
 }
 
 // 🆕 v138: زرار خصم عميل برو
@@ -6894,7 +7029,7 @@ async function posTalabatComplete(payMethod){
 //   item بالـ SKU — عنصر خدمة في Zoho).
 let _posServiceSku = null;
 async function posLoadServiceSku(){
-  try { const r = await apiFetch('/api/pos/service-item'); _posServiceSku = r?.sku || null; } catch(e){}
+  try { const r = await apiQuiet('/api/pos/service-item'); _posServiceSku = r?.sku || null; } catch(e){}
 }
 function posAddService(){
   if(!_posServiceSku){ toast('⚠️ بند الصيانة مش متظبط — من OrderPro › فريق POS › إعدادات', 'warning'); return; }
@@ -6923,7 +7058,7 @@ function posAddToCart(variantId){
   const _pr = posComputeUnitPrice(product);
   const offer = _posTalabatMode ? null : (_pr.offer || null);
   const originalPrice = parseFloat(product.price) || 0;
-  const finalPrice = _pr.price;
+  const finalPrice = _posTalabatMode ? _tproPrice(_pr.price) : _pr.price;   // ⚡ v966: خصم برو على اللي بيتضاف بعد تفعيله كمان
   if(_pr.talabatUnlinked){ toast('⚠️ المنتج ده مش مضاف على طلبات — اتسعّر تلقائي', 'warning'); }   // 🔒 v139
   
   // 🆕 v38: audit - track cart total قبل التعديل
@@ -6947,6 +7082,7 @@ function posAddToCart(variantId){
       barcode: product.barcode,
       qty: 1,
       unitPrice: finalPrice,
+      talBase: _posTalabatMode ? _pr.price : null,
       originalPrice: offer ? originalPrice : null,
       offerId: offer ? offer.offerId : null,
       offerName: offer ? offer.offerName : null,
@@ -7026,7 +7162,7 @@ async function posLoadBundles(){
     }
     if(_posIsOnline){
       try{
-        const r = await apiFetch('/api/pos/bundles?storeId=' + sid);
+        const r = await apiQuiet('/api/pos/bundles?storeId=' + sid);
         if(!Array.isArray(r?.bundles)) throw new Error('رد غير متوقع من السيرفر');
         _posBundlesApply(r.bundles); _posBundlesErr = '';
         try{ await posDBPut('meta', { key:'bundles', value:_posBundles, storeId:sid }); }catch(e){}
@@ -7136,7 +7272,7 @@ function _pbnRender(){
     const was = Math.max(x.sep, parseFloat(x.p.price) || 0);
     return `<button class="pbn-card ${can === 0 ? 'out' : ''} ${n ? 'in-cart' : ''}" data-vid="${escapeAttr(x.b.variant_id)}">
       <div class="pbn-top">
-        ${x.p.image_url ? `<img class="pbn-img" src="${escapeAttr(x.p.image_url)}" loading="lazy" alt="">` : '<div class="pbn-img">🎁</div>'}
+        ${x.p.image_url ? `<img class="pbn-img" src="${escapeAttr(posThumb(x.p.image_url))}" loading="lazy" alt="">` : '<div class="pbn-img">🎁</div>'}
         <div style="flex:1;min-width:0"><div class="pbn-name">${_pbnHl(x.name, toks)}</div>${x.b.title_ar ? `<div class="pbn-ar">${escapeHtml(x.b.title_ar)}</div>` : ''}</div>
       </div>
       ${x.comps.length ? `<div class="pbn-comps">${x.comps.map(c => `<div class="pbn-comp"><b>${c.qty}×</b><span>${_pbnHl(c.title, toks)}</span>${c.stock < c.qty ? `<em>${c.stock > 0 ? 'باقي ' + c.stock : 'خلص'}</em>` : ''}</div>`).join('')}</div>` : ''}
@@ -7241,7 +7377,7 @@ function posRenderCart(){
     
     // 🆕 v34: image + barcode
     const imgHtml = item.imageUrl
-      ? `<img src="${escapeHtml(item.imageUrl)}" class="pos-cart-item-img" loading="lazy" alt="">`
+      ? `<img src="${escapeHtml(posThumb(item.imageUrl))}" class="pos-cart-item-img" loading="lazy" alt="">`
       : `<div class="pos-cart-item-img-placeholder">📦</div>`;
     
     const barcodeHtml = item.barcode
@@ -7746,6 +7882,9 @@ const POS_DEFAULT_CUSTOMER = {
 async function posCheckout(method){
   if(!_posCart.length){ toast('❌ السلة فاضية'); return; }
   if(!_posStore){ toast('❌ مفيش محل محدد'); return; }
+  // ⚡ v966: المنتجات بتظهر قبل ما السيرفر يرد على الشيفت، فالدفع بس هو اللي بيستنى
+  if(_posShiftState === 'checking'){ toast('⏳ ثواني — بنتأكد إن الشيفت مفتوح', 'info'); return; }
+  if(_posShiftState === 'closed'){ posShowOpenShiftModal(); return; }
 
   // 🆕 v97: وضع طلبات → اختيار كاش مندوب / آجل (بغض النظر عن الزرار المضغوط)
   // 🆕 v100: تسجيل العميل إجباري الأول (طلبات بيدي اسم ورقم العميل)
@@ -8173,7 +8312,7 @@ const _SRC_DEF = { on:true, q:'نوّرتنا 🙏 سؤال سريع — حضر�
   answers:[ { label:'🎯 قصدت كافيلاكس', value:'جاي مخصوص لكافيلاكس 🎯' }, { label:'👀 لقيتكم وأنا بلف في المول', value:'ماشي في المول 🚶' } ] };
 function _srcCfg(){ try{ const c = JSON.parse(localStorage.getItem('stars_src_cfg') || 'null'); if(c && Array.isArray(c.answers)) return c; }catch(e){} return _SRC_DEF; }
 async function posLoadUiConfig(){
-  try{ const r = await apiFetch('/api/pos/ui-config'); if(r?.src) localStorage.setItem('stars_src_cfg', JSON.stringify(r.src)); }catch(e){}
+  try{ const r = await apiQuiet('/api/pos/ui-config'); if(r?.src) localStorage.setItem('stars_src_cfg', JSON.stringify(r.src)); }catch(e){}
 }
 function posAskCustomerSource(){
   const cfg = _srcCfg();
@@ -8217,7 +8356,10 @@ async function posCompleteSale({ payments, total, subtotal, discount }){
 
   // 🆕 v94: سؤال مصدر العميل (الكاشير يسأله للعميل) + بناء النوتس (طريقة الدفع + المصدر)
   // 🆕 v97: في وضع طلبات مفيش سؤال مصدر (مفيش عميل walk-in)
-  const _custSource = _posTalabatMode ? null : await posAskCustomerSource();
+  // ⚡ v966: مفيش سعر يتغيّر بين التأكيد وتسجيل البيعة
+  _posSaleBusy = true;
+  let _custSource = null;
+  try{ _custSource = _posTalabatMode ? null : await posAskCustomerSource(); } finally { _posSaleBusy = false; }
   const _noteParts = [payMsg]; // payMsg = "طريقة الدفع: ..."
   if(_posTalabatMode) _noteParts.unshift('🛵 طلب طلبات' + (_posTalabatDeferred ? ' (آجل — على حساب طلبات)' : ' (كاش من المندوب)'));
   if(_posTalabatMode && _posTalabatCode) _noteParts.unshift(`كود طلبات: ${_posTalabatCode}`); // 🆕 v99
@@ -18631,6 +18773,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 🆕 v31: استخدم /api/auth/me - يدعم tokens من الاتنين
   if(TOKEN){
+    // ⚡ v966: الكاشير بيفتح على طول ببياناته المحفوظة، والتأكد من الحساب في الخلفية.
+    //   لو الجلسة منتهية فعلاً api() بيعمل logout لوحده.
+    const _early = !!USER && (ROLE === 'cashier' || ROLE === 'store_manager') ? ROLE : null;
+    if(_early) showApp();
     api('/api/auth/me').then(r => {
       // حدّث user و role من السيرفر (لو حصل تغيير)
       if(r && r.user){
@@ -18639,8 +18785,12 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('stars_user', JSON.stringify(USER));
         localStorage.setItem('stars_role', ROLE);
       }
-      showApp();
+      if(!_early) showApp();
+      else if(ROLE !== _early) location.reload();       // الدور اتغيّر من السيرفر
     }).catch((err) => {
+      // ⚡ v966: النت مقطوع أو بطيء مش معناه إن الحساب بايظ — كان بيخرّج الموظف لشاشة الدخول
+      if(_early) return;
+      if(err && err.offline && USER){ showApp(); return; }
       console.warn('Session check failed - clearing auth data:', err?.message);
       localStorage.removeItem('stars_token');
       localStorage.removeItem('stars_user');
