@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
+  Stars v967 — 📦 شاشة التحضير بالسكانر على اللاب (2026-12-29)
   Stars v966 — ⚡ كله محفوظ على الجهاز: فتح فوري، وتبديل طلبات يغيّر الأسعار بس (2026-12-26)
   Stars v242 — ⚙️ سؤال مصدر العميل من إعدادات أوردر برو (نص/إجابات/تشغيل) (2026-11-28)
   Stars v241 — 📶 النت الضعيف: مهلة لكل طلب، حالة نت حقيقية (🟢/🟠/🔴)، وضع طلبات فوري، PIN أوفلاين (2026-11-28)
@@ -2722,7 +2723,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v966';
+const STARS_BUILD = 'v967';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -3228,7 +3229,7 @@ function showApp(){
     // غيّر $('app') target عشان renderPrepList يكتب في app-prep
     window._prepTarget = 'app-prep';
     loadBarcodeLib().catch(() => {});
-    loadPrepOrders();
+    prepStart();
     return;
   }
 
@@ -3373,7 +3374,7 @@ function showApp(){
       
       window._prepTarget = 'app-prep';
       loadBarcodeLib().catch(() => {});
-      loadPrepOrders();
+      prepStart();
       return;
     }
     
@@ -19242,7 +19243,13 @@ function _prepRender(html) {
   else $('app').innerHTML = html;
 }
 
+// 📦 v967: نفس الصنف على سطرين = كمية واحدة، زي حساب السيرفر
 function _safeParseItems(items) {
+  const m = new Map();
+  for (const i of _rawPrepItems(items)) { const k = i.sku || i.name, g = m.get(k); if (g) g.quantity += i.quantity || 1; else m.set(k, { ...i, quantity: i.quantity || 1 }); }
+  return [...m.values()];
+}
+function _rawPrepItems(items) {
   if (!items) return [];
   if (Array.isArray(items)) return items;
   if (typeof items === 'string') {
@@ -19281,6 +19288,7 @@ function renderPrepList(ords) {
         <input id="prep-search" placeholder="🔍 ابحث برقم الطلب أو اسكان QR" value="${q.replace(/"/g, '&quot;')}" style="flex:1;font-size:16px;padding:10px 12px;background:var(--elev);color:var(--text);border:1.5px solid var(--border);border-radius:8px;outline:none" oninput="onPrepSearchInput(event)" onkeydown="onPrepSearchKey(event)" autocomplete="off">
         ${q ? '<button class="btn btn-ghost btn-sm" onclick="clearPrepSearch()">✕</button>' : ''}
         <button class="btn btn-ghost btn-sm" onclick="loadPrepOrders()" title="تحديث">🔄</button>
+        <button class="btn btn-primary btn-sm" onclick="PrepDesk.open()" title="اللاب والسكانر">🖥️ شاشة السكانر</button>
       </div>
       ${q ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">نتائج: ${filtered.length} من ${allOrds.length}</div>` : ''}
     </div>`;
@@ -19934,5 +19942,165 @@ window.maiSend = async function(){
 })();
 </script>
 
+<!-- 📦 v967: شاشة التحضير بالسكانر — اللاب مفتوح والمحضّر بعيد عنه. كل القرار عند السيرفر (prep-desk.js)، والشاشة بتعرض وتطلّع صوت بس -->
+<style>
+#pd{display:none;position:fixed;inset:0;z-index:10050;background:#0b1220;color:#f8fafc;font-family:Cairo,sans-serif;direction:rtl;flex-direction:column;overflow:hidden}
+#pd button{font-family:inherit;font-size:14px;font-weight:700;color:#e2e8f0;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:9px 14px;cursor:pointer}
+#pd-top{display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid #1e293b;flex-wrap:wrap}
+#pd-top .t{font-weight:800;font-size:16px;margin-inline-end:auto}
+#pd-msg{padding:18px 24px;text-align:center;background:#1e3a8a;min-height:150px;display:flex;flex-direction:column;justify-content:center}
+#pd-msg.ok{background:#15803d}#pd-msg.bad{background:#b91c1c}#pd-msg.full{background:#0f766e}#pd-msg.held{background:#92400e}
+#pd-msg b{font-size:clamp(34px,5.4vw,76px);line-height:1.25;font-weight:900;overflow-wrap:anywhere}
+#pd-msg span{font-size:clamp(20px,2.7vw,36px);font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+#pd-head{display:flex;align-items:center;gap:20px;padding:12px 24px;background:#111c31}
+#pd-head .no{font-size:clamp(26px,3.4vw,46px);font-weight:900;direction:ltr}
+#pd-head .bar{flex:1;height:18px;border-radius:99px;background:#1e293b;overflow:hidden}#pd-head .bar i{display:block;height:100%;background:#22c55e;transition:width .2s}
+#pd-head .n{font-size:clamp(28px,3.8vw,52px);font-weight:900}
+#pd-list{flex:1;overflow:auto;padding:12px 24px 20px;display:flex;flex-direction:column;gap:8px}
+.pd-i{display:flex;align-items:center;gap:16px;background:#162033;border:2px solid #22304a;border-radius:14px;padding:10px 16px}
+.pd-i.d{opacity:.5}.pd-i.hit{border-color:#22c55e}.pd-i.hitbad{border-color:#ef4444}
+.pd-i img,.pd-i .ph{width:64px;height:64px;border-radius:10px;object-fit:contain;background:#fff;flex:none}
+.pd-i .ph{display:flex;align-items:center;justify-content:center;font-size:28px;background:#22304a}
+.pd-i .nm{flex:1;min-width:0;font-size:clamp(18px,2vw,28px);font-weight:700;direction:ltr;text-align:left;overflow-wrap:anywhere}
+.pd-i .nm small{display:block;font-size:15px;color:#fbbf24;direction:rtl;text-align:left}
+.pd-i .q{font-size:clamp(28px,3.4vw,46px);font-weight:900;direction:ltr;white-space:nowrap}
+#pd-net,#pd-foc{display:none;padding:10px;text-align:center;font-size:22px;font-weight:800;background:#f59e0b;color:#111}
+.pd-held{background:#2a1e0d;border:1px solid #92400e;border-radius:12px;padding:12px 16px;font-size:19px;font-weight:700}
+.pd-held small{display:block;color:#fcd34d;font-size:16px;font-weight:600}
+</style>
+<div id="pd">
+  <div id="pd-top"><div class="t" id="pd-who"></div>
+    <button onclick="PrepDesk.test()">🔊 جرّب الصوت</button><button id="pd-voice" onclick="PrepDesk.voice()"></button>
+    <button onclick="PrepDesk.full()">⛶ ملء الشاشة</button><button onclick="PrepDesk.card()">🖨️ كارت الأكواد</button><button onclick="PrepDesk.close()">القايمة</button></div>
+  <div id="pd-net"></div><div id="pd-foc">⚠️ السكانر مش واصل للشاشة — دوس هنا مرة واحدة</div>
+  <div id="pd-msg" aria-live="assertive"><b></b><span></span></div>
+  <div id="pd-head"><div class="no"></div><div class="bar"><i></i></div><div class="n"></div></div>
+  <div id="pd-list"></div>
+</div>
+<script>
+const PrepDesk = (() => {
+  const E = id => document.getElementById(id), LS = 'stars_prep_open', H = s => escapeHtml(String(s ?? ''));
+  let on = false, order = null, info = { held:[], done:0 }, queue = [], busy = false, voiceOn = localStorage.getItem('stars_prep_voice') !== '0', ctx = null, lock = null;
+
+  // ── الصوت: كل حالة ليها نغمة مختلفة تتعرف من بعيد، والكلام فوقها لو المتصفح عنده صوت عربي ──
+  const TONES = { ok:[[1320, 0, .11]], open:[[660, 0, .13], [990, .15, .18]], full:[[880, 0, .12], [1100, .14, .12], [1320, .28, .12], [1320, .42, .22]],
+    closed:[[523, 0, .13], [659, .14, .13], [784, .28, .13], [1047, .42, .4]], held:[[700, 0, .2], [440, .22, .35]], undo:[[600, 0, .1], [600, .15, .1]],
+    bad:[[150, 0, .32, 1], [150, .4, .5, 1]], net:[[300, 0, .15, 1], [300, .25, .15, 1], [300, .5, .15, 1]] };
+  function tone(k){
+    try{
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if(ctx.state === 'suspended') ctx.resume();
+      for(const [f, at, len, rough] of TONES[k] || []){
+        const t = ctx.currentTime + at + .01;
+        for(const m of rough ? [1, 1.06, 2.5] : [1]){   // الغلط خشن وواطي، والصح نضيف وعالي
+          const o = ctx.createOscillator(), g = ctx.createGain(); o.type = rough ? 'sawtooth' : 'square'; o.frequency.value = f * m;
+          g.gain.setValueAtTime(rough ? .3 : .35, t); g.gain.setValueAtTime(rough ? .3 : .35, t + len * .8); g.gain.exponentialRampToValueAtTime(.001, t + len);
+          o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len + .02);
+        }
+      }
+    }catch(_){}
+  }
+  const arVoice = () => { const v = window.speechSynthesis ? speechSynthesis.getVoices().filter(v => /^ar/i.test(v.lang)) : []; return v.find(x => /ar[-_]EG/i.test(x.lang)) || v[0] || null; };
+  function say(t){
+    if(!window.speechSynthesis) return; speechSynthesis.cancel(); const v = arVoice(); if(!t || !voiceOn || !v) return;
+    const u = new SpeechSynthesisUtterance(t.replace(/[\u2066-\u2069×]/g, '')); u.voice = v; u.lang = v.lang; u.rate = 1.05; setTimeout(() => { if(on) speechSynthesis.speak(u); }, 450);
+  }
+  function voiceBtn(){ E('pd-voice').textContent = !arVoice() ? '🔇 مفيش صوت عربي هنا' : voiceOn ? '🗣️ الكلام شغال' : '🔇 الكلام مقفول'; }
+
+  // ── الرسم ──
+  function msg(cls, a, b){ const m = E('pd-msg'); m.className = cls; m.children[0].textContent = a || ''; m.children[1].textContent = b || ''; }
+  function draw(hit, bad){
+    const hd = E('pd-head'), L = E('pd-list'); hd.style.display = order ? 'flex' : 'none';
+    if(!order){
+      L.innerHTML = info.held.length ? `<div style="font-size:20px;font-weight:800">طلبات مركونة (${info.held.length})</div>` + info.held.map(h =>
+        `<div class="pd-held">${H(h.no)} · ${h.kind === 'missing' ? 'صنف ناقص' : 'متساب لبعدين'} · ${H(h.by)}${(h.missing || []).length ? `<small>${h.missing.map(x => `<bdi dir="ltr">${H(x.n)}× ${H(x.name)}</bdi>`).join('، ')}</small>` : ''}</div>`).join('') : '';
+      return;
+    }
+    hd.querySelector('.no').textContent = '#' + order.no; hd.querySelector('.n').textContent = `${order.done} من ${order.need}`;
+    hd.querySelector('i').style.width = (order.need ? 100 * order.done / order.need : 0) + '%';
+    const rows = [...order.items].sort((a, b) => (a.done >= a.need) - (b.done >= b.need));   // اللي لسه فوق
+    L.innerHTML = rows.map(i => `<div class="pd-i ${i.done >= i.need ? 'd' : ''} ${i.key === hit ? (bad ? 'hitbad' : 'hit') : ''}">${i.img ? `<img src="${H(i.img)}" alt="">` : '<div class="ph">📦</div>'}
+      <div class="nm">${H(i.name)}${i.coded ? '' : '<small>من غير باركود — اسكان «قطعة من غير باركود» من الكارت</small>'}</div><div class="q">${i.done >= i.need ? '✓ ' : ''}${i.done}/${i.need}</div></div>`).join('');
+    const h = L.querySelector('.hit,.hitbad'); if(h) h.scrollIntoView({ block:'nearest' });
+  }
+  const idle = () => { msg('', 'اسكان الفاتورة', `الكود اللي فوق · اتحضّر النهارده ${info.done}`); draw(); };
+  function setOrder(o){ order = o; if(o) localStorage.setItem(LS, o.id); else localStorage.removeItem(LS); }
+
+  // ── السكان: طابور بالترتيب، وكل سكان ليه رقم ثابت فالإعادة ماتتحسبش مرتين ──
+  function push(code){
+    queue.push({ code, id:(crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random()) }); pump();
+  }
+  async function pump(){
+    if(busy) return; busy = true;
+    while(queue.length && on){
+      const q = queue[0]; let r = null;
+      for(let n = 1; on && !r; n++){
+        try{ r = await api('/api/preparation/desk/scan', { method:'POST', timeout:8000, body:{ scanId:q.id, code:q.code, open:order?.id || null } }); }
+        catch(e){
+          if(!e.offline && n >= 3){ r = { ev:'bad', msg:'السكان ده ماتحسبش — عيده', sub:e.message, say:'عيد آخر سكان' }; break; }
+          if(n === 2 || n % 8 === 0) tone('net');
+          E('pd-net').textContent = '📶 النت واقف — السكان محفوظ وبيتبعت لوحده، استنى'; E('pd-net').style.display = 'block';
+          await new Promise(s => setTimeout(s, Math.min(4000, 700 * n)));
+        }
+      }
+      E('pd-net').style.display = 'none'; queue.shift(); if(r) show(r);
+    }
+    busy = false;
+  }
+  function show(r){
+    if(r.ev === 'again'){ if(r.closed){ setOrder(null); refresh(); } return; }          // نفس الكود اتقرا مرتين
+    if(r.closed || r.ev === 'gone') setOrder(null); else if(r.order) setOrder(r.order);
+    msg({ ok:'ok', closed:'ok', open:'', undo:'', full:'full', held:'held' }[r.ev] ?? 'bad', r.msg, r.sub); draw(r.hit, r.ev === 'bad');
+    tone({ gone:'bad' }[r.ev] || r.ev); say(r.say);
+    if(!order) refresh(true);
+  }
+  async function refresh(keepMsg){
+    try{ const d = await api('/api/preparation/desk?open=' + encodeURIComponent(order?.id || localStorage.getItem(LS) || '')); info = d;
+      if(!busy && !order && d.order){ setOrder(d.order); msg('', 'طلب ' + d.order.no, `فاضل ${d.order.need - d.order.done} من ${d.order.need} قطعة`); }
+      else if(!order && !d.order){ localStorage.removeItem(LS); if(!keepMsg) idle(); }
+      draw();
+    }catch(e){ if(!keepMsg) msg('bad', 'الشاشة مش قادرة توصل للسيرفر', e.message); }
+  }
+
+  // ── السكانر = كيبورد. بنقرا مكان الزرار مش الحرف، فاللاب لو على العربي الكود يفضل مظبوط ──
+  let buf = '', last = 0, gaps = [], flushT = null;
+  const chr = e => { const c = e.code || ''; let m; if((m = /^Key([A-Z])$/.exec(c))) return m[1]; if((m = /^(?:Digit|Numpad)(\d)$/.exec(c))) return m[1];
+    if(c === 'Minus' || c === 'NumpadSubtract') return '-'; if(!c && e.key && e.key.length === 1) return e.key.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toUpperCase(); return ''; };
+  const flush = () => { clearTimeout(flushT); const c = buf; buf = ''; gaps = []; if(c.length >= 3) push(c); };
+  function key(e){
+    if(!on || e.ctrlKey || e.metaKey || /^F\d+$/.test(e.key)) return;
+    e.preventDefault(); e.stopPropagation();
+    if(e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Tab') return flush();
+    const c = chr(e); if(!c) return;
+    const now = performance.now(); if(buf && now - last > 3000){ buf = ''; gaps = []; } if(buf) gaps.push(now - last); last = now; buf += c;
+    clearTimeout(flushT);   // سكانر مش متظبط يبعت Enter: سرعته بتعرّفنا إنه خلص
+    if(gaps.length >= 5 && gaps.reduce((a, b) => a + b, 0) / gaps.length < 45) flushT = setTimeout(flush, 180);
+  }
+  window.addEventListener('keydown', key, true);
+  setInterval(() => { if(on) E('pd-foc').style.display = document.hasFocus() ? 'none' : 'block'; }, 1000);
+  setInterval(() => { if(on && !order && !busy) refresh(true); }, 60000);
+  const wake = async () => { try{ if(on && !document.hidden && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); }catch(_){} };
+  document.addEventListener('visibilitychange', wake);
+  if(window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', () => on && voiceBtn());
+
+  return {
+    open(){ on = true; E('pd').style.display = 'flex'; E('pd-who').textContent = '📦 التحضير · ' + (USER?.name || USER?.username || ''); voiceBtn(); idle(); refresh(); wake(); if(document.activeElement) document.activeElement.blur(); },
+    close(){ on = false; E('pd').style.display = 'none'; try{ lock?.release(); }catch(_){} lock = null; window.speechSynthesis?.cancel(); loadPrepOrders(); },
+    voice(){ voiceOn = !voiceOn; localStorage.setItem('stars_prep_voice', voiceOn ? '1' : '0'); voiceBtn(); if(voiceOn) say('الكلام شغال'); },
+    test(){ tone('ok'); setTimeout(() => tone('bad'), 900); setTimeout(() => { tone('closed'); say('تمام. اللي بعده'); }, 2300); },
+    full(){ document.fullscreenElement ? document.exitFullscreen() : E('pd').requestFullscreen?.().catch(() => {}); },
+    async card(){
+      let d; try{ d = await api('/api/preparation/desk/card'); }catch(e){ return toast('❌ ' + e.message, 'error'); }
+      document.getElementById('pd-card')?.remove(); const f = document.createElement('iframe'); f.id = 'pd-card'; f.style.cssText = 'position:fixed;width:0;height:0;border:0'; document.body.appendChild(f);
+      f.contentDocument.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><title>كارت التحضير</title><style>@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:Cairo,Tahoma,Arial,sans-serif;margin:0;color:#000}
+        h1{font-size:22px;margin:0 0 4mm;text-align:center}.g{display:grid;grid-template-columns:1fr 1fr;gap:12mm 10mm}.c{border:2px solid #000;border-radius:4mm;padding:5mm;text-align:center;break-inside:avoid}
+        img{width:38mm;height:38mm;display:block;margin:0 auto 2mm}b{display:block;font-size:22px}span{font-size:13px}</style></head><body><h1>كارت التحضير</h1><div class="g">${d.codes.map(c => `<div class="c"><img src="${c.img}"><b>${H(c.t)}</b><span>${H(c.n)}</span></div>`).join('')}</div></body></html>`);
+      f.contentDocument.close(); setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); window.focus(); }, 400);
+    },
+    active:() => on, push
+  };
+})();
+// اللاب بيفتح على شاشة السكانر على طول، والموبايل على القايمة القديمة ومعاها زرار
+function prepStart(){ loadPrepOrders(); if(window.innerWidth >= 900) PrepDesk.open(); }
+</script>
 </body>
 </html>
