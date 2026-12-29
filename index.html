@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
-  Stars v968 — 🏷️ أصناف من غير باركود في شاشة التحضير (2026-12-29)
+  Stars v969 — 📋 الفاضل من الدفعة على شاشة التحضير (2026-12-29)
   Stars v966 — ⚡ كله محفوظ على الجهاز: فتح فوري، وتبديل طلبات يغيّر الأسعار بس (2026-12-26)
   Stars v242 — ⚙️ سؤال مصدر العميل من إعدادات أوردر برو (نص/إجابات/تشغيل) (2026-11-28)
   Stars v241 — 📶 النت الضعيف: مهلة لكل طلب، حالة نت حقيقية (🟢/🟠/🔴)، وضع طلبات فوري، PIN أوفلاين (2026-11-28)
@@ -2723,7 +2723,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v968';
+const STARS_BUILD = 'v969';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -19966,6 +19966,11 @@ window.maiSend = async function(){
 .pd-i .q{font-size:clamp(28px,3.4vw,46px);font-weight:900;direction:ltr;white-space:nowrap}
 #pd-net,#pd-foc{display:none;padding:10px;text-align:center;font-size:22px;font-weight:800;background:#f59e0b;color:#111}
 .pd-held{background:#2a1e0d;border:1px solid #92400e;border-radius:12px;padding:12px 16px;font-size:19px;font-weight:700}
+.pd-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.pd-b>div{background:#162033;border:2px solid #475569;border-radius:16px;padding:12px 18px;display:grid;gap:8px}.pd-b>div.d{background:#0c2a22;border-color:#15803d}
+.pd-b b{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:26px;font-weight:800}.pd-b b span{font-size:30px;font-weight:900;color:#fbbf24;white-space:nowrap}.pd-b .d b span{color:#4ade80}
+.pd-b small{font-size:18px;font-weight:600;color:#cbd5e1}
+.pd-bar{height:12px;flex:none;border-radius:99px;background:#334155;overflow:hidden}.pd-bar i{display:block;height:100%;background:#22c55e}
 .pd-held small{display:block;color:#fcd34d;font-size:16px;font-weight:600}
 </style>
 <div id="pd">
@@ -20008,11 +20013,18 @@ const PrepDesk = (() => {
 
   // ── الرسم ──
   function msg(cls, a, b){ const m = E('pd-msg'); m.className = cls; m.children[0].textContent = a || ''; m.children[1].textContent = b || ''; }
+  // 📋 v969: الفاضل من الدفعة لكل مندوب، بين طلب وطلب
+  function batchHtml(b){
+    if(!b) return '';
+    const bar = (d, t) => `<div class="pd-bar"><i style="width:${t ? 100 * d / t : 0}%"></i></div>`;
+    return `<div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><span style="font-size:clamp(28px,3.2vw,44px);font-weight:900">${b.left ? `فاضل ${b.left} من ${b.total}` : `الدفعة خلصت كلها (${b.total})`}</span><bdi dir="ltr" style="font-size:20px;font-weight:700;color:#cbd5e1">${H(b.code)}</bdi>${(b.others || []).map(o => `<span style="font-size:18px;font-weight:700;color:#fbbf24">وفاضل ${o.left} في <bdi dir="ltr">${H(o.code)}</bdi></span>`).join('')}</div>${bar(b.done, b.total)}
+      <div class="pd-b">${b.couriers.map(g => `<div class="${g.left ? '' : 'd'}"><b><bdi>${H(g.name)}</bdi><span>${g.left ? 'فاضل ' + g.left : 'خلص'}</span></b>${bar(g.done, g.total)}<small>${g.nos.length ? `<bdi dir="ltr">${g.nos.map(H).join(' · ')}</bdi>` : `خلص ${g.done} من ${g.total}`}</small></div>`).join('')}</div>`;
+  }
   function draw(hit, bad){
     const hd = E('pd-head'), L = E('pd-list'); hd.style.display = order ? 'flex' : 'none';
     if(!order){
-      L.innerHTML = info.held.length ? `<div style="font-size:20px;font-weight:800">طلبات مركونة (${info.held.length})</div>` + info.held.map(h =>
-        `<div class="pd-held">${H(h.no)} · ${h.kind === 'missing' ? 'صنف ناقص' : 'متساب لبعدين'} · ${H(h.by)}${(h.missing || []).length ? `<small>${h.missing.map(x => `<bdi dir="ltr">${H(x.n)}× ${H(x.name)}</bdi>`).join('، ')}</small>` : ''}</div>`).join('') : '';
+      L.innerHTML = batchHtml(info.batch) + (info.held.length ? `<div style="font-size:20px;font-weight:800">طلبات مركونة (${info.held.length})</div>` + info.held.map(h =>
+        `<div class="pd-held">${H(h.no)} · ${h.kind === 'missing' ? 'صنف ناقص' : 'متساب لبعدين'} · ${H(h.by)}${(h.missing || []).length ? `<small>${h.missing.map(x => `<bdi dir="ltr">${H(x.n)}× ${H(x.name)}</bdi>`).join('، ')}</small>` : ''}</div>`).join('') : '');
       return;
     }
     hd.querySelector('.no').textContent = '#' + order.no; hd.querySelector('.n').textContent = `${order.done} من ${order.need}`;
