@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
-  Stars v969 — 📋 الفاضل من الدفعة على شاشة التحضير (2026-12-29)
+  Stars v970 — 📋 قايمة التحضير بشكل أوضح، والبحث بيقول لو الطلب متحضّر (2026-12-29)
   Stars v966 — ⚡ كله محفوظ على الجهاز: فتح فوري، وتبديل طلبات يغيّر الأسعار بس (2026-12-26)
   Stars v242 — ⚙️ سؤال مصدر العميل من إعدادات أوردر برو (نص/إجابات/تشغيل) (2026-11-28)
   Stars v241 — 📶 النت الضعيف: مهلة لكل طلب، حالة نت حقيقية (🟢/🟠/🔴)، وضع طلبات فوري، PIN أوفلاين (2026-11-28)
@@ -2723,7 +2723,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v969';
+const STARS_BUILD = 'v970';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -19261,237 +19261,144 @@ function _rawPrepItems(items) {
 // Cache آخر قائمة طلبات عشان الـ search يفلتر بدون reload
 let _LAST_PREP_ORDERS = [];
 let PREP_SEARCH_QUERY = '';
+let _prepFound = { q: '', orders: [] };   // 🔎 v970: نتيجة البحث من السيرفر، فيها المتحضّر واللي مش في القايمة
+let _prepSeq = 0, _prepSearchTimer = null;
+
+// السكانر بيكتب SH-207194، ولو الكيبورد عربي الحروف بتطلع غلط. رقم الطلب لوحده بيكفي
+function _prepQ(v) {
+  const s = String(v || '').trim().toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const m = /^[^\d\s]+(\d{4,7})$/.exec(s);
+  return m ? m[1] : s;
+}
+const _prepNo = id => String(id || '').replace(/^[a-z]+-/i, '');
+const _prepLocal = q => q ? _LAST_PREP_ORDERS.filter(o => matchTokens([o.id, o.name, o.phone].join(' '), q)) : _LAST_PREP_ORDERS;
 
 function renderPrepList(ords) {
   if (Array.isArray(ords)) _LAST_PREP_ORDERS = ords;
-  let allOrds = _LAST_PREP_ORDERS;
-
-  // فلترة بالبحث
-  const q = (PREP_SEARCH_QUERY || '').trim().toLowerCase();
-  let filtered = allOrds;
-  if (q) {
-    filtered = allOrds.filter(o => {
-      const id = String(o.id || '').toLowerCase();
-      const name = String(o.name || '').toLowerCase();
-      const phone = String(o.phone || '').toLowerCase();
-      return matchTokens(id + ' ' + name + ' ' + phone, q);
-    });
+  if (!document.getElementById('prep-body')) {
+    _prepRender(`<div class="pl">
+      <div class="pl-bar">
+        <input id="prep-search" type="search" placeholder="ابحث برقم الطلب أو الاسم أو التليفون، أو اسكان الفاتورة" oninput="onPrepSearchInput(event)" onkeydown="onPrepSearchKey(event)" autocomplete="off">
+        <button class="btn btn-primary" onclick="PrepDesk.open()">🖥️ شاشة السكانر</button>
+        <button class="btn btn-ghost" onclick="loadPrepOrders()" aria-label="تحديث">🔄 تحديث</button>
+      </div><div id="prep-body"></div></div>`);
+    const inp = document.getElementById('prep-search'), a = document.activeElement;
+    inp.value = PREP_SEARCH_QUERY;
+    // السكانر محتاج الخانة دي جاهزة دايماً، إلا لو بيكتب في خانة تانية
+    if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch (e) {} }, 50);
   }
-
-  const prog = filtered.filter(o => o.preparationStatus === 'in_progress' && String(o.preparationStartedBy) === String(USER.id));
-  const pend = filtered.filter(o => !o.preparationStatus);
-
-  // search bar — يفضل القيمة المكتوبة بعد re-render
-  const searchHtml = `
-    <div style="padding:12px;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10">
-      <div style="display:flex;gap:8px;align-items:center">
-        <input id="prep-search" placeholder="🔍 ابحث برقم الطلب أو اسكان QR" value="${q.replace(/"/g, '&quot;')}" style="flex:1;font-size:16px;padding:10px 12px;background:var(--elev);color:var(--text);border:1.5px solid var(--border);border-radius:8px;outline:none" oninput="onPrepSearchInput(event)" onkeydown="onPrepSearchKey(event)" autocomplete="off">
-        ${q ? '<button class="btn btn-ghost btn-sm" onclick="clearPrepSearch()">✕</button>' : ''}
-        <button class="btn btn-ghost btn-sm" onclick="loadPrepOrders()" title="تحديث">🔄</button>
-        <button class="btn btn-primary btn-sm" onclick="PrepDesk.open()" title="اللاب والسكانر">🖥️ شاشة السكانر</button>
-      </div>
-      ${q ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">نتائج: ${filtered.length} من ${allOrds.length}</div>` : ''}
-    </div>`;
-
-  let h = searchHtml;
-  h += `<div class="card-hd"><h3>📦 طلبات للتحضير (آخر 5 أيام)</h3><div>${pend.length} متاح، ${prog.length} قيد التحضير</div></div>`;
-  if (prog.length) h += `<div class="card-hd" style="background:#3a2c0a"><h3 style="color:var(--gold)">🔄 شغّال عليه دلوقتي</h3></div><div class="list">${prog.map(o => prepCard(o, 1)).join('')}</div>`;
-  if (pend.length) h += `<div class="card-hd"><h3>📋 متاح للتحضير</h3></div><div class="list">${pend.map(o => prepCard(o, 0)).join('')}</div>`;
-  if (!pend.length && !prog.length) h += `<div style="padding:20px;text-align:center;color:var(--muted)">${q ? 'لا توجد نتائج' : 'لا توجد طلبات تحتاج تحضير في آخر 5 أيام'}</div>`;
-  _prepRender(h);
-
-  // Auto-focus على search box دايماً (ضروري للـ QR scanning)
-  // إلا لو في input آخر عليه focus بالفعل
-  const inp = document.getElementById('prep-search');
-  const active = document.activeElement;
-  const isOtherInputFocused = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') && active.id !== 'prep-search';
-  if (inp && !isOtherInputFocused) {
-    setTimeout(() => {
-      try {
-        inp.focus({ preventScroll: true });
-        inp.setSelectionRange(inp.value.length, inp.value.length);
-      } catch(e) {}
-    }, 50);
-  }
+  _prepBody();
 }
 
-let _prepSearchTimer = null;
+function _prepBody() {
+  const el = document.getElementById('prep-body'); if (!el) return;
+  const q = _prepQ(PREP_SEARCH_QUERY), rows = _prepLocal(q);
+  const mine = o => o.preparationStatus === 'in_progress';
+  const prog = rows.filter(o => mine(o) && !o.hold), held = rows.filter(o => mine(o) && o.hold), pend = rows.filter(o => !o.preparationStatus);
+  const here = new Set(rows.map(o => String(o.id))), found = q && _prepFound.q === q ? _prepFound.orders.filter(o => !here.has(String(o.id))) : [];
+  const sec = (t, list, f) => list.length ? `<h3 class="pl-h">${t} <span>${list.length}</span></h3><div class="pl-list">${list.map(f).join('')}</div>` : '';
+  el.innerHTML = found.map(_prepFoundCard).join('')
+    + sec('شغّال عليه دلوقتي', prog, o => prepCard(o, 1)) + sec('مركون', held, o => prepCard(o, 1)) + sec('مستني التحضير', pend, o => prepCard(o, 0))
+    + (rows.length || found.length ? '' : `<div class="pl-empty">${!q ? 'مفيش طلبات مستنية تحضير في آخر 5 أيام' : _prepFound.q === q || q.length < 3 ? 'مفيش طلب بالبحث ده' : 'بندوّر…'}</div>`);
+}
+
+// طلب مش في القايمة: متحضّر، ملغي، خلصان… أو قديم ولسه مستني
+function _prepFoundCard(o) {
+  const E = s => escapeHtml(String(s ?? ''));
+  const ic = { done: '✅', ready: '📦', busy: '⏳' }[o.st] || '⛔';
+  return `<div class="pl-found ${E(o.st)}"><div class="i">${ic}</div><div><b>${E(o.text || `طلب ${_prepNo(o.id)} مستني التحضير`)}</b>
+    <div>${[o.note, o.name].filter(Boolean).map(x => `<bdi>${E(x)}</bdi>`).join(' · ')}</div></div>
+    ${o.st === 'ready' ? `<button class="btn btn-primary" onclick="prepGo('${E(o.id)}',0)">ابدأ التحضير</button>` : ''}</div>`;
+}
+
+async function _prepAsk(q) {
+  const n = ++_prepSeq;
+  try {
+    const r = await api('/api/preparation/search?q=' + encodeURIComponent(q), { quiet: true });
+    if (n === _prepSeq) { _prepFound = { q, orders: r.orders || [] }; _prepBody(); }
+  } catch (e) { /* القايمة المحلية بتفضل شغالة */ }
+}
+
 function onPrepSearchInput(e) {
-  const val = e.target.value;
-  PREP_SEARCH_QUERY = val;
-  // debounce صغير عشان مش نعمل re-render مع كل حرف
+  PREP_SEARCH_QUERY = e.target.value;
   clearTimeout(_prepSearchTimer);
-  _prepSearchTimer = setTimeout(() => {
-    renderPrepList();
-    // ارجع للـ input بعد re-render
-    const inp = document.getElementById('prep-search');
-    if (inp) {
-      inp.focus();
-      inp.setSelectionRange(inp.value.length, inp.value.length);
-    }
-  }, 150);
+  _prepSearchTimer = setTimeout(() => { _prepBody(); const q = _prepQ(PREP_SEARCH_QUERY); if (q.length >= 3) _prepAsk(q); else _prepSeq++; }, 250);
 }
 
 async function onPrepSearchKey(e) {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    const raw = (PREP_SEARCH_QUERY || '').trim();
-    if (!raw) return;
-    const q = raw.toLowerCase();
-
-    // 1) أول حاجة جرّب exact match على الـ ID (للـ QR scanner)
-    let exact = _LAST_PREP_ORDERS.find(o => String(o.id || '').toLowerCase() === q);
-
-    // 2) لو مش لقي، جرّب exact على آخر جزء من الـ ID (مثلاً 137101 يطابق SH-137101)
-    if (!exact) {
-      exact = _LAST_PREP_ORDERS.find(o => {
-        const id = String(o.id || '').toLowerCase();
-        const num = id.replace(/^[a-z]+-?/i, ''); // شيل البادئة SH- أو MN-
-        return num === q || id === 'sh-' + q || id === 'mn-' + q;
-      });
-    }
-
-    if (exact) {
-      _openPrepOrder(exact);
-      return;
-    }
-
-    // 3) لو في matches بحث جزئي
-    const matches = _LAST_PREP_ORDERS.filter(o => {
-      const id = String(o.id || '').toLowerCase();
-      const name = String(o.name || '').toLowerCase();
-      const phone = String(o.phone || '').toLowerCase();
-      return matchTokens(id + ' ' + name + ' ' + phone, q);
-    });
-
-    if (matches.length === 1) {
-      _openPrepOrder(matches[0]);
-      return;
-    }
-
-    if (matches.length === 0) {
-      // الطلب مش في قائمة المحضر — جرّب نسأل السيرفر إيه حالته
-      // ده مفيد للـ QR scan على فاتورة لطلب اتحضّر أو خرج للمندوب
-      try {
-        // 🆕 v77: query string بيتأقلم مع admin
-        const qs = _prepAuthQuery();
-        const r = await api(`/api/preparation/find/${encodeURIComponent(raw)}${qs ? '?' + qs : ''}`);
-        if (r && r.found) {
-          if (r.canPrepare) {
-            // الطلب موجود وقابل للتحضير — نعمل refresh للقائمة ونفتحه
-            playBeep(1);
-            toast('🔄 تحديث القائمة...');
-            await loadPrepOrders();
-            const refreshed = _LAST_PREP_ORDERS.find(o => String(o.id) === String(r.orderId));
-            if (refreshed) _openPrepOrder(refreshed);
-            else toast('⚠️ الطلب موجود لكن مش ظاهر — اضغط 🔄');
-          } else {
-            // الطلب موجود لكن مش قابل للتحضير
-            playBeep(0);
-            toast('⚠️ ' + (r.reason || 'الطلب غير متاح للتحضير'), 'error');
-          }
-        } else {
-          playBeep(0);
-          toast('❌ ' + ((r && r.reason) || 'الطلب غير موجود'));
-        }
-      } catch (err) {
-        playBeep(0);
-        toast('❌ لا يوجد طلب بهذا الرقم في قائمة التحضير');
-      }
-    }
-    // لو في أكتر من match، خليه في الفلترة العادية (الـ list filtered already shows them)
-  } else if (e.key === 'Escape') {
-    clearPrepSearch();
-  }
+  if (e.key === 'Escape') return clearPrepSearch();
+  if (e.key !== 'Enter') return;
+  e.preventDefault(); clearTimeout(_prepSearchTimer);
+  const inp = e.target; PREP_SEARCH_QUERY = inp.value;
+  const q = _prepQ(inp.value); if (!q) return;
+  inp.select();                                   // السكان اللي بعده يكتب مكان ده
+  const local = _prepLocal(q), exact = local.find(o => String(o.id).toLowerCase() === q || _prepNo(o.id) === q);
+  if (exact || (local.length === 1 && !/^\d{4,7}$/.test(q))) return _openPrepOrder(exact || local[0]);
+  _prepBody();
+  if (/^\d{8,10}$|^\d{12,14}$/.test(q) && !local.length) { playBeep(0); return toast('ده باركود صنف. اسكان الكود اللي فوق في الفاتورة الأول', 'error'); }
+  if (!/^\d{4,7}$/.test(q)) return _prepAsk(q);
+  try {
+    const qs = _prepAuthQuery(), n = ++_prepSeq;
+    const r = await api(`/api/preparation/find/${encodeURIComponent(q)}${qs ? '?' + qs : ''}`);
+    if (n !== _prepSeq) return;
+    if (r.canPrepare) return prepGo(r.orderId, 0);
+    playBeep(0);
+    if (!r.found) { _prepFound = { q, orders: [] }; if (!local.length) toast('مفيش طلب بالرقم ده', 'error'); }
+    else _prepFound = { q, orders: [{ id: r.orderId, st: r.state, text: r.text || r.reason, note: r.note }] };
+    _prepBody();
+  } catch (err) { playBeep(0); toast('❌ ' + err.message, 'error'); }
 }
 
 function _openPrepOrder(o) {
-  // افتح الطلب: لو هو معاي، كمل التحضير. لو لسه ما اتبدأش، ابدأ تحضير
-  PREP_SEARCH_QUERY = ''; // امسح البحث
-  if (o.preparationStatus === 'in_progress' && String(o.preparationStartedBy) === String(USER.id)) {
-    playBeep(1);
-    toast('⏩ متابعة تحضير #' + o.id);
-    openScanner(o.id);
-  } else if (!o.preparationStatus) {
-    playBeep(1);
-    toast('▶️ بدء تحضير #' + o.id);
-    startPrep(o.id);
-  } else if (o.preparationStatus === 'in_progress') {
-    // طلب شغال عليه محضر تاني
-    toast('⚠️ الطلب قيد التحضير من شخص آخر', 'error');
-    playBeep(0);
-  } else {
-    toast('✅ هذا الطلب تم تحضيره بالفعل');
-    playBeep(0);
-  }
+  playBeep(1);
+  prepGo(o.id, o.preparationStatus === 'in_progress' && String(o.preparationStartedBy) === String(USER.id));
 }
 
 function clearPrepSearch() {
-  PREP_SEARCH_QUERY = '';
-  renderPrepList();
+  PREP_SEARCH_QUERY = ''; _prepSeq++;
+  const inp = document.getElementById('prep-search'); if (inp) inp.value = '';
+  _prepBody();
+}
+
+function _prepAgo(v) {
+  if (!v) return '';
+  const h = Math.floor((Date.now() - new Date(v)) / 36e5), d = Math.floor(h / 24);
+  return h < 1 ? 'من دقايق' : h < 24 ? `من ${h} ساعة` : d === 1 ? 'من يوم' : `من ${d} أيام`;
 }
 
 function prepCard(o, prog) {
-  const itms = _safeParseItems(o.items);
-  const txt = itms.length ? itms.map(i => `${i.quantity || 1}× ${i.name || '—'}`).join(', ') : '<i style="color:var(--muted)">بدون منتجات</i>';
-
-  // status badge بألوان مختلفة
-  const statusColors = {
-    'جديد': '#3b82f6',
-    'تم التعيين': '#8b5cf6',
-    'جاري التوصيل': '#f59e0b',
-    'تم التسليم': '#10b981',
-    'مرتجع': '#ef4444',
-    'تحت التسوية': '#6366f1',
-    'مسوّى': '#22c55e'
-  };
-  const sColor = statusColors[o.status] || '#64748b';
-  const statusBadge = `<span style="background:${sColor}22;color:${sColor};padding:1px 6px;border-radius:3px;font-size:10px;font-weight:700">${o.status || '—'}</span>`;
-
-  // وقت إنشاء الطلب (نسبي — "منذ ساعة"، "أمس"...)
-  let timeBadge = '';
-  if (o.createdAt) {
-    const d = new Date(o.createdAt);
-    const now = new Date();
-    const diffMs = now - d;
-    const diffH = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffD = Math.floor(diffH / 24);
-    let label;
-    if (diffH < 1) label = 'منذ دقائق';
-    else if (diffH < 24) label = `منذ ${diffH} ساعة`;
-    else if (diffD === 1) label = 'أمس';
-    else label = `منذ ${diffD} أيام`;
-    timeBadge = `<span style="font-size:10px;color:var(--muted)">${label}</span>`;
-  }
-
-  return `<div style="padding:12px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px">
-    <div style="flex:1;min-width:0">
-      <div style="display:flex;gap:6px;align-items:center;margin-bottom:2px;flex-wrap:wrap">
-        <strong>#${o.id}</strong>
-        ${statusBadge}
-        ${timeBadge}
-      </div>
-      <div style="font-size:12px;color:var(--muted)">${o.name || '—'}</div>
-      <div style="font-size:11px;margin-top:2px">${txt}</div>
-    </div>
-    <div style="text-align:left;flex-shrink:0">
-      <div style="margin-bottom:6px">${o.total || 0} ج</div>
-      <button class="btn btn-sm btn-primary" onclick="${prog ? 'openScanner' : 'startPrep'}('${o.id}')">${prog ? '⏩ متابعة' : '▶️ ابدأ'}</button>
-    </div>
+  const E = s => escapeHtml(String(s ?? '')), itms = _safeParseItems(o.items), MAX = 5;
+  const show = itms.length > MAX + 1 ? itms.slice(0, MAX) : itms, pcs = itms.reduce((s, i) => s + (i.quantity || 1), 0);
+  const other = prog && o.preparationStartedByName && String(o.preparationStartedBy) !== String(USER.id);
+  const chip = o.hold ? `<span class="c hold">${o.hold.kind === 'missing' ? 'ناقص صنف' : 'متساب لبعدين'}</span>`
+    : o.courierName ? `<span class="c">مع <bdi>${E(o.courierName)}</bdi></span>` : `<span class="c new">${o.status === 'جديد' ? 'لسه ماتوزّعش' : E(o.status || '')}</span>`;
+  return `<div class="pl-row">
+    <div class="a"><b dir="ltr">${E(_prepNo(o.id))}</b><small>${_prepAgo(o.createdAt)}</small></div>
+    <div class="w"><bdi>${E(o.name || 'من غير اسم')}</bdi><div>${chip}</div>${other ? `<small>بدأه <bdi>${E(o.preparationStartedByName)}</bdi></small>` : ''}</div>
+    <div class="it">${show.map(i => `<div dir="ltr"><b>${i.quantity || 1}×</b> ${E(i.name || '')}</div>`).join('') || '<small>مفيش أصناف متسجّلة</small>'}${itms.length > show.length ? `<small>و${itms.length - show.length} أصناف كمان</small>` : ''}</div>
+    <div class="g"><small>${pcs === 1 ? 'قطعة واحدة' : pcs === 2 ? 'قطعتين' : pcs <= 10 ? pcs + ' قطع' : pcs + ' قطعة'}</small><button class="btn btn-primary" onclick="prepGo('${E(o.id)}',${prog ? 1 : 0})">${prog ? 'كمّل' : 'ابدأ'}</button></div>
   </div>`;
+}
+
+// اللاب بيحضّر على شاشة السكانر، والموبايل على شاشة الكاميرا
+function prepGo(id, prog) {
+  PREP_SEARCH_QUERY = ''; _prepSeq++; const inp = document.getElementById('prep-search'); if (inp) inp.value = '';
+  if (window.innerWidth >= 900) return PrepDesk.start(id);
+  return prog ? openScanner(id) : startPrep(id);
 }
 
 async function startPrep(id) {
   // 🆕 v77: payload بيتأقلم مع admin
   const r = await api('/api/preparation/start', { method: 'POST', body: { orderId: id, ..._prepAuthPayload() } });
-  if (r.ok) openScanner(id);
+  if (r.ok) return openScanner(id);
+  playBeep(0); toast('⚠️ ' + (r.reason || 'الطلب مش متاح للتحضير'), 'error', 6000); loadPrepOrders();
 }
 
 async function openScanner(id) {
   const qs = _prepAuthQuery();
-  const r = await api(`/api/preparation/orders${qs ? '?' + qs : ''}`);
+  const r = await api(`/api/preparation/orders?id=${encodeURIComponent(id)}${qs ? '&' + qs : ''}`);
   const o = r.orders.find(x => x.id === id);
-  if (!o) return;
+  if (!o) { toast('الطلب مابقاش متاح للتحضير', 'error'); return loadPrepOrders(); }
   CURRENT_PREP_ORDER = o;
   SCANNED_CACHE = {};
   if (o.scannedItems) {
@@ -19942,6 +19849,36 @@ window.maiSend = async function(){
 })();
 </script>
 
+<!-- 📋 v970: قايمة التحضير -->
+<style>
+.pl{max-width:1240px;margin:0 auto;font-size:16px}
+.pl .btn{font:700 15px Cairo,sans-serif;padding:10px 18px;white-space:nowrap;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);cursor:pointer}
+.pl .btn-primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.pl .btn:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.pl-bar{display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:10;background:var(--bg);padding:10px 0}
+.pl-bar input{flex:1;min-width:0;font:600 17px Cairo,sans-serif;padding:12px 16px;background:var(--card);color:var(--text);border:1.5px solid var(--border);border-radius:12px}
+.pl-bar input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.pl-h{font-size:18px;font-weight:800;margin:20px 2px 8px}.pl-h span{font-size:15px;color:var(--muted);font-weight:700;margin-inline-start:4px}
+.pl-list{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.pl-row{display:grid;grid-template-columns:120px 210px minmax(0,1fr) 120px;gap:20px;padding:14px 18px;align-items:start}
+.pl-row+.pl-row{border-top:1px solid var(--border)}
+.pl small{font-size:14px;color:var(--muted)}
+.pl-row .a b{display:block;font-size:20px;font-weight:800;text-align:right}
+.pl-row .w{font-weight:700;overflow-wrap:anywhere;display:grid;gap:4px;justify-items:start}
+.pl-row .c{display:inline-block;font-size:14px;font-weight:700;padding:1px 10px;border-radius:99px;background:rgba(5,150,105,.14);color:var(--success)}
+.pl-row .c.new{background:var(--elev);color:var(--muted)}.pl-row .c.hold{background:rgba(217,119,6,.16);color:#b45309}.dark .pl-row .c.hold{color:#fbbf24}
+.pl-row .it{display:grid;gap:3px;line-height:1.5}.pl-row .it>div{text-align:left;overflow-wrap:anywhere}.pl-row .it b{display:inline-block;min-width:34px}
+.pl-row .g{display:grid;gap:6px;justify-items:stretch;text-align:center}
+.pl-found{display:flex;align-items:center;gap:16px;border-radius:14px;padding:16px 20px;margin-top:10px;background:var(--card);border:2px solid var(--border)}
+.pl-found>div:nth-child(2){flex:1;min-width:0}.pl-found b{font-size:21px;font-weight:800}.pl-found .i{font-size:30px}
+.pl-found.done{background:rgba(5,150,105,.12);border-color:var(--success)}
+.pl-empty{padding:48px 20px;text-align:center;color:var(--muted);font-size:17px}
+@media(max-width:899px){
+  .pl-bar{flex-wrap:wrap}.pl-bar input{flex:1 1 100%;font-size:16px}.pl-bar .btn{flex:1}
+  .pl-row{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px}
+  .pl-row .it{grid-column:1/-1;order:3}.pl-row .g{order:4;grid-column:1/-1;grid-template-columns:1fr 2fr;align-items:center}.pl-row .w{order:1}.pl-row .a{order:2;text-align:left}.pl-row .w{order:0}
+  .pl-found{flex-wrap:wrap}.pl-found .btn{flex:1 1 100%}
+}
+</style>
 <!-- 📦 v967: شاشة التحضير بالسكانر — اللاب مفتوح والمحضّر بعيد عنه. كل القرار عند السيرفر (prep-desk.js)، والشاشة بتعرض وتطلّع صوت بس -->
 <style>
 #pd{display:none;position:fixed;inset:0;z-index:10050;background:#0b1220;color:#f8fafc;font-family:Cairo,sans-serif;direction:rtl;flex-direction:column;overflow:hidden}
@@ -20095,7 +20032,9 @@ const PrepDesk = (() => {
   if(window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', () => on && voiceBtn());
 
   return {
-    open(){ on = true; E('pd').style.display = 'flex'; E('pd-who').textContent = '📦 التحضير · ' + (USER?.name || USER?.username || ''); voiceBtn(); idle(); refresh(); wake(); if(document.activeElement) document.activeElement.blur(); },
+    open(){ on = true; E('pd').style.display = 'flex'; E('pd-who').textContent = '📦 التحضير · ' + (USER?.name || USER?.username || ''); voiceBtn(); if(order) msg('', 'طلب ' + order.no, `فاضل ${order.need - order.done} من ${order.need} قطعة`); else idle(); if(document.activeElement) document.activeElement.blur(); wake(); return refresh(); },
+    // 📋 v970: «ابدأ» من القايمة = كأن الفاتورة اتسكانت
+    async start(id){ await this.open(); if(order?.id !== id) push(id); },
     close(){ on = false; E('pd').style.display = 'none'; try{ lock?.release(); }catch(_){} lock = null; window.speechSynthesis?.cancel(); loadPrepOrders(); },
     voice(){ voiceOn = !voiceOn; localStorage.setItem('stars_prep_voice', voiceOn ? '1' : '0'); voiceBtn(); if(voiceOn) say('الكلام شغال'); },
     test(){ tone('ok'); setTimeout(() => tone('bad'), 900); setTimeout(() => { tone('closed'); say('تمام. اللي بعده'); }, 2300); },
