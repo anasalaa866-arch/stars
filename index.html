@@ -19371,7 +19371,7 @@ function prepCard(o, prog) {
   const show = itms.length > MAX + 1 ? itms.slice(0, MAX) : itms, pcs = itms.reduce((s, i) => s + (i.quantity || 1), 0);
   const other = prog && o.preparationStartedByName && String(o.preparationStartedBy) !== String(USER.id);
   const chip = o.hold ? `<span class="c hold">${o.hold.kind === 'missing' ? 'ناقص صنف' : 'متساب لبعدين'}</span>`
-    : o.courierName ? `<span class="c">مع <bdi>${E(o.courierName)}</bdi></span>` : `<span class="c new">${o.status === 'جديد' ? 'لسه ماتوزّعش' : E(o.status || '')}</span>`;
+    : o.courierName ? `<span class="c">مع <bdi>${E(o.courierName)}</bdi></span>` : `<span class="c new">${o.status === 'جديد' ? 'لسه ماتوزّعش' : o.status === 'مكتمل' ? 'مكتمل على السيستم، اتأكد إنه ماخرجش' : E(o.status || '')}</span>`;
   return `<div class="pl-row">
     <div class="a"><b dir="ltr">${E(_prepNo(o.id))}</b><small>${_prepAgo(o.createdAt)}</small></div>
     <div class="w"><bdi>${E(o.name || 'من غير اسم')}</bdi><div>${chip}</div>${other ? `<small>بدأه <bdi>${E(o.preparationStartedByName)}</bdi></small>` : ''}</div>
