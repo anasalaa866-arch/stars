@@ -18,7 +18,7 @@
 //  على طول، والكاش بيشتغل وقت قطع النت بس. باقي الملفات cache-first
 //  مع تحديث في الخلفية. يعني مش هتحتاج تزوّد رقم نسخة مع كل رفعة.
 // ═══════════════════════════════════════════════════════════════════
-const CACHE = 'cafelax-stars-v279';
+const CACHE = 'cafelax-stars-v280';
 // 🖼️ صور الأصناف المصغّرة — الصفحة بتملاها (posWarmImages) وبتفضل مع كل تحديث
 const IMG_CACHE = 'cafelax-stars-img';
 
@@ -28,7 +28,7 @@ const IMG_CACHE = 'cafelax-stars-img';
 // الثابت بس — index.html متعمّد مش هنا عشان ييجي من الشبكة دايماً
 const STATIC = [
   './manifest.json',
-  './prep-core.js?v=1',
+  './prep-core.js?v=2',
   'https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js'
 ];
 

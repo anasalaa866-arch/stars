@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
+  Stars v974 — 👔 كود المدير في شاشة التحضير: بيقفل الطلب كله من غير سكان كل قطعة، وشغال من غير نت (2026-12-29)
   Stars v973 — 📶 شاشة التحضير بتشتغل من اللاب نفسه: النت الواقف أو البطيء مابيوقفش السكان ولا القفل ولا البوليصة (2026-12-29)
   Stars v972 — 🏷️ بوليصة بوسطة بتطلع لوحدها مع قفل الفاتورة في شاشة التحضير (2026-12-29)
   Stars v971 — 📅 تنبيه قرب الانتهاء في شاشة التحضير بصوت مختلف (2026-12-29)
@@ -2725,7 +2726,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v973';
+const STARS_BUILD = 'v974';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -19926,7 +19927,7 @@ window.maiSend = async function(){
   <div id="pd-head"><div class="no"></div><div class="bar"><i></i></div><div class="n"></div></div>
   <div id="pd-list"></div>
 </div>
-<script src="./prep-core.js?v=1"></script>
+<script src="./prep-core.js?v=2"></script>
 <script>
 const PrepDesk = (() => {
   const E = id => document.getElementById(id), LS = 'stars_prep_open', H = s => escapeHtml(String(s ?? ''));
@@ -20108,7 +20109,7 @@ const PrepDesk = (() => {
     const t0 = Date.now(), held = new Set(out.map(x => x.open || x.order || x.oid));
     try{
       const d = await api('/api/preparation/desk/pack', { method:'POST', timeout:25000, quiet:true, body:{ have:Object.fromEntries([...L.values()].map(S => [S.id, S.ver || ''])) } });
-      info.v = d.v; info.me = d.me || info.me; info.admin = !!d.admin; coreOk = d.v === PrepCore.V; setNet(false);
+      info.v = d.v; info.mgrs = d.mgrs || []; info.me = d.me || info.me; info.admin = !!d.admin; coreOk = d.v === PrepCore.V; setNet(false);
       const put = []; for(const N of d.orders) put.push(merge(N, held, t0));
       const gone = d.drop.filter(x => !waiting(x) && order?.id !== x); gone.forEach(x => { L.delete(x); awHave.delete(x); });
       if(put.length || gone.length) await db.many('orders', put, gone); if(gone.length) db.del('awb', gone).catch(() => {});
@@ -20201,11 +20202,15 @@ const PrepDesk = (() => {
       return { ev:'awb', awb:awOf(S), msg:`بوليصة طلب ${S.awb.no}`, sub:'بتتطبع تاني', say:'البوليصة بتطلع' };
     }
     if(order){
-      const S = L.get(order.id); if(!S) return null; const { r, act } = C.step(S, { code, who, at });
+      const S = L.get(order.id); if(!S) return null;
+      const isMgr = up.startsWith(C.MGR_PRE), h = isMgr && C.sha(up), mgr = isMgr && (info.mgrs || []).find(m => m.h === h)?.name;   // 👔 v974
+      if(isMgr && !mgr) setTimeout(syncPack, 0);   // يمكن الكود لسه معمول
+      const { r, act } = C.step(S, { code, who, at, mgr });
       if(act.length){ S.t0 = at; keep(S); later({ k:'scan', id:uid(), code, open:S.id, ev:r.ev, auto }); r.n = seq; }
       if(r.look) return look(r, code, S); if(r.ev === 'closed') r.awb = awOf(S); return r;
     }
-    if(isCtl || up.startsWith(C.CLOSE_PRE) || up.startsWith(C.DATES_PRE)){
+    if(up.startsWith(C.MGR_PRE)){ const S = lastId && L.get(lastId); if(S?.done?.mgr && at - new Date(S.done.at) < 15000) return { ev:'again', msg:'' }; }   // اتقرا مرتين
+    if(isCtl || up.startsWith(C.MGR_PRE) || up.startsWith(C.CLOSE_PRE) || up.startsWith(C.DATES_PRE)){
       const S = up.startsWith(C.CLOSE_PRE) && L.get(C.candidates(up.slice(C.CLOSE_PRE.length)).find(x => L.has(x))); if(S?.done && at - new Date(S.done.at) < 15000) return { ev:'again', msg:'' };
       return { ev:'bad', msg:'مفيش فاتورة مفتوحة', sub:'اسكان الكود اللي فوق في الفاتورة الأول', say:'افتح الفاتورة الأول' };
     }

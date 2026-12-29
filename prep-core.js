@@ -1,7 +1,7 @@
 // 📶 v1633: قواعد شاشة التحضير لوحدها، من غير داتابيز ولا نت: نفس الملف شغال على السيرفر وعلى اللاب (stars/prep-core.js)
 //   أي تعديل هنا لازم يتنسخ زي ما هو لستارز ومعاه رقم V جديد. لو الرقمين مختلفين اللاب بيرجع يسأل السيرفر في كل سكان
 (function(root, make){ if(typeof module === 'object' && module.exports) module.exports = make(); else root.PrepCore = make(); })(typeof self !== 'undefined' ? self : this, function(){
-const V = 1;
+const V = 2;
 const CARD = [
   { code:'OP-UNDO',    t:'الغي آخر سكان',        n:'لو سكانت قطعة ورجّعتها الرف' },
   { code:'OP-NOCODE',  t:'قطعة من غير باركود',   n:'للأصناف اللي في قايمة «من غير باركود» بس' },
@@ -11,13 +11,26 @@ const CARD = [
   { code:'OP-LATER',   t:'سيب الطلب ده دلوقتي',  n:'بيركن الطلب، وترجعله بسكان نفس الفاتورة' },
 ];
 const CLOSE_PRE = 'END-';
+const MGR_PRE = 'MGR-';     // 👔 v1636: كود المدير للاستثناءات: المدير يراجع بنفسه والكود يقفل الطلب كله، حتى لو القطع مااتسكانتش (120 إزازة مية)
 const DATES_PRE = 'CHK-';   // 📅 v1630: «راجعت التواريخ» — بيتطبع على فاتورة فيها صنف قرب انتهاء بس، ومن غير شرح عشان العميل
-const DATES_FROM = 'prep_dates_from';
 // الصنف القريب انتهاؤه متعلّم في اسمه: "EX: 01-03-2027" … أو BB:"28-2-2027"… (علامات عروض قرب الانتهاء، والاسم على الطلب زي ما العميل اشتراه)
 const expiryOf = name => {
   const m = /(?:^|[^a-z])(EXP?|BB)\s*:\s*["“”']?\s*(\d{1,2})\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{4}|\d{2})(?!\d)/i.exec(String(name || '')); if(!m) return null;
   return `${+m[2]}/${+m[3]}/${m[4].length === 2 ? '20' + m[4] : m[4]}`;
 };
+// اللاب محفوظ عليه بصمة الكود بس مش الكود نفسه، فاللي يفتح ملفات اللاب مايقدرش يطلّع منها كود شغال. (sha-256 من غير انتظار)
+const K = (() => { const k = [], h = [], f = x => (x - Math.floor(x)) * 4294967296 | 0; for(let n = 2; k.length < 64; n++){ let p = true; for(let d = 2; d * d <= n; d++) if(n % d === 0){ p = false; break; } if(p){ if(h.length < 8) h.push(f(Math.sqrt(n))); k.push(f(Math.cbrt(n))); } } return { k, h }; })();
+function sha(s){
+  const b = [...unescape(encodeURIComponent(String(s)))].map(c => c.charCodeAt(0)), len = b.length * 8, h = [...K.h], w = [], r = (x, n) => x >>> n | x << 32 - n;
+  b.push(128); while(b.length % 64 !== 56) b.push(0); b.push(0, 0, 0, 0, len >>> 24 & 255, len >>> 16 & 255, len >>> 8 & 255, len & 255);
+  for(let o = 0; o < b.length; o += 64){
+    for(let i = 0; i < 64; i++) w[i] = i < 16 ? b[o + i * 4] << 24 | b[o + i * 4 + 1] << 16 | b[o + i * 4 + 2] << 8 | b[o + i * 4 + 3] : (r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ w[i - 2] >>> 10) + w[i - 7] + (r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ w[i - 15] >>> 3) + w[i - 16] | 0;
+    let [A, B, C, D, E, F, G, H] = h;
+    for(let i = 0; i < 64; i++){ const t = H + (r(E, 6) ^ r(E, 11) ^ r(E, 25)) + (E & F ^ ~E & G) + K.k[i] + w[i] | 0, u = (r(A, 2) ^ r(A, 13) ^ r(A, 22)) + (A & B ^ A & C ^ B & C) | 0; H = G; G = F; F = E; E = D + t | 0; D = C; C = B; B = A; A = t + u | 0; }
+    [A, B, C, D, E, F, G, H].forEach((x, i) => { h[i] = h[i] + x | 0; });
+  }
+  return h.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
 const split = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
 // UPC من 12 رقم بيطلع من سكانرات تانية EAN من 13 بصفر في الأول
 const norm = c => { c = String(c || '').trim().toUpperCase(); return /^\d+$/.test(c) ? c.replace(/^0+(?=\d)/, '') : c; };
@@ -60,7 +73,8 @@ function open(S, { who, at }){
     return { act, r:R() };
 }
 
-function step(S, { code, who, at }){
+// mgr = اسم صاحب كود المدير اللي اتسكان، بيتحدد برّه (السيرفر من الداتابيز، واللاب من البصمات)
+function step(S, { code, who, at, mgr }){
     code = String(code).trim(); const act = [], H = (a, v) => act.push({ t:'hist', a, v });
     const up = code.toUpperCase(), ctl = CARD.find(c => c.code === up)?.code, no = shortId(S.id), items = S.items, cnt = S.cnt; S.log = S.log || []; S.pd = S.pd || {};
     const save = () => { if(!act.some(x => x.t === 'cnt')) act.push({ t:'cnt' }); }, st = () => view(S, items, cnt);
@@ -108,6 +122,9 @@ function step(S, { code, who, at }){
           return { ev:'dates', order:st(), msg:'راجع التواريخ الأول', sub:`${soon.map(i => i.exp).join(' · ')} — ${old ? 'راجعتها؟ اسكان كود القفل تاني' : 'اسكان الكود رقم 1 في الفاتورة، وبعده رقم 2'}`, say:old ? 'راجع التواريخ، وبعدين اسكان القفل تاني' : 'راجع التواريخ، واسكان كود رقم واحد' };
         }
       }
+      return finish();
+    };
+    const finish = () => {
       S.done = { by:who.name, at:new Date(at).toISOString() }; S.prog = false; act.push({ t:'done' });
       return { ev:'closed', forId:S.id, closed:S.id, msg:`تمام — طلب ${no} اتقفل`, sub:'اسكان الفاتورة اللي بعدها', say:'تمام. اللي بعده' };
     };
@@ -117,6 +134,14 @@ function step(S, { code, who, at }){
       return { ev:'held', forId:S.id, closed:S.id, msg:`طلب ${no} اتركن`, sub:kind === 'missing' ? 'المسؤول اتبلّغ باللي ناقص' : 'اسكان نفس الفاتورة لما ترجعله', say:kind === 'missing' ? 'الطلب اتركن والمسؤول اتبلّغ' : 'الطلب اتركن' };
     };
 
+    // 👔 المدير راجع الطلب بنفسه: بيتقفل على طول، واللي مااتسكانش بيتسجل زي ما هو
+    if(up.startsWith(MGR_PRE)){
+      if(!mgr) return { ev:'bad', order:st(), msg:'كود المدير ده مش شغال', sub:'اتلغى، أو لسه معمول دلوقتي. جرّب تاني بعد دقيقة', say:'كود المدير مش شغال' };
+      const miss = left(items, cnt), qty = miss.reduce((s, x) => s + x.n, 0);
+      if(!datesOk()) saveDates({ sig, at:new Date(at).toISOString(), by:mgr });
+      act.push({ t:'mgr', qty, items:list(miss) }); H('👔 اتقفل بكود المدير', `${mgr} — ${qty ? `${qty} قطعة من غير سكان: ${list(miss)}` : 'كل القطع كانت متسكانة'}`.slice(0, 480));
+      const r = finish(); S.done.mgr = mgr; return { ...r, sub:`بكود المدير: ${mgr}` };
+    }
     if(ctl === 'OP-DATES') return dates();
     if(up.startsWith(DATES_PRE)) return candidates(up.slice(DATES_PRE.length)).includes(S.id) ? dates()
       : { ev:'bad', order:st(), msg:`الكود ده بتاع فاتورة ${shortId(up.slice(DATES_PRE.length))}`, sub:`المفتوح دلوقتي ${no}`, say:'دي مش الفاتورة المفتوحة' };
@@ -153,5 +178,5 @@ function step(S, { code, who, at }){
     };
     return { r:go(), act };
 }
-return { V, CARD, CLOSE_PRE, DATES_PRE, expiryOf, split, norm, shortId, list, when, doneBy, candidates, view, left, open, step };
+return { V, CARD, CLOSE_PRE, DATES_PRE, MGR_PRE, sha, expiryOf, split, norm, shortId, list, when, doneBy, candidates, view, left, open, step };
 });
