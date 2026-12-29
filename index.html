@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
+  Stars v972 — 🏷️ بوليصة بوسطة بتطلع لوحدها مع قفل الفاتورة في شاشة التحضير (2026-12-29)
   Stars v971 — 📅 تنبيه قرب الانتهاء في شاشة التحضير بصوت مختلف (2026-12-29)
   Stars v966 — ⚡ كله محفوظ على الجهاز: فتح فوري، وتبديل طلبات يغيّر الأسعار بس (2026-12-26)
   Stars v242 — ⚙️ سؤال مصدر العميل من إعدادات أوردر برو (نص/إجابات/تشغيل) (2026-11-28)
@@ -2723,7 +2724,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v971';
+const STARS_BUILD = 'v972';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -19902,7 +19903,7 @@ window.maiSend = async function(){
 .pd-i .nm small{display:block;font-size:15px;color:#fbbf24;direction:rtl;text-align:left}
 .pd-i .nm .ex{display:inline-block;margin-top:4px;padding:1px 12px;border-radius:8px;background:#fbbf24;color:#111;font-size:18px;font-weight:800;direction:rtl}
 .pd-i .q{font-size:clamp(28px,3.4vw,46px);font-weight:900;direction:ltr;white-space:nowrap}
-#pd-net,#pd-foc{display:none;padding:10px;text-align:center;font-size:22px;font-weight:800;background:#f59e0b;color:#111}
+#pd-net,#pd-foc,#pd-awbx{display:none;padding:10px;text-align:center;font-size:22px;font-weight:800;background:#f59e0b;color:#111}
 .pd-held{background:#2a1e0d;border:1px solid #92400e;border-radius:12px;padding:12px 16px;font-size:19px;font-weight:700}
 .pd-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
 .pd-b>div{background:#162033;border:2px solid #475569;border-radius:16px;padding:12px 18px;display:grid;gap:8px}.pd-b>div.d{background:#0c2a22;border-color:#15803d}
@@ -19913,9 +19914,9 @@ window.maiSend = async function(){
 </style>
 <div id="pd">
   <div id="pd-top"><div class="t" id="pd-who"></div>
-    <button onclick="PrepDesk.test()">🔊 جرّب الصوت</button><button id="pd-voice" onclick="PrepDesk.voice()"></button>
+    <button onclick="PrepDesk.test()">🔊 جرّب الصوت</button><button id="pd-voice" onclick="PrepDesk.voice()"></button><button id="pd-awb" onclick="PrepDesk.awb()"></button>
     <button onclick="PrepDesk.full()">⛶ ملء الشاشة</button><button onclick="PrepDesk.card()">🖨️ كارت الأكواد</button><button onclick="PrepDesk.close()">القايمة</button></div>
-  <div id="pd-net"></div><div id="pd-foc">⚠️ السكانر مش واصل للشاشة — دوس هنا مرة واحدة</div>
+  <div id="pd-net"></div><div id="pd-awbx"></div><div id="pd-foc">⚠️ السكانر مش واصل للشاشة — دوس هنا مرة واحدة</div>
   <div id="pd-msg" aria-live="assertive"><b></b><span></span></div>
   <div id="pd-head"><div class="no"></div><div class="bar"><i></i></div><div class="n"></div></div>
   <div id="pd-list"></div>
@@ -19951,6 +19952,59 @@ const PrepDesk = (() => {
   }
   function voiceBtn(){ E('pd-voice').textContent = !arVoice() ? '🔇 مفيش صوت عربي هنا' : voiceOn ? '🗣️ الكلام شغال' : '🔇 الكلام مقفول'; }
 
+  // ── 🏷️ v972: بوليصة بوسطة ── بتتجاب في الخلفية أول ما الفاتورة تتفتح، وبتتبعت للطابعة لحظة القفل.
+  //   من غير شاشة تأكيد بس لو المتصفح مفتوح من أيقونة التحضير (‎--kiosk-printing)، والأيقونة بتفتح بـ ?awb=1
+  const AW = 'stars_prep_awb'; let direct = false, lastId = null;
+  try{ direct = /[?&]awb=1/.test(location.search) || sessionStorage.getItem(AW) === '1'; if(direct){ sessionStorage.setItem(AW, '1'); if(localStorage.getItem(AW) === null) localStorage.setItem(AW, '1'); } }catch(_){}
+  let auto = localStorage.getItem(AW) === '1';
+  const got = new Map(), sent = new Set(); let line = Promise.resolve();
+  function awbBtn(){ const b = E('pd-awb'); b.textContent = auto ? '🏷️ طباعة البوليصة شغالة' : '🏷️ طباعة البوليصة مقفولة'; b.style.background = auto ? '#15803d' : ''; }
+  function awbErr(t){ const x = E('pd-awbx'); x.textContent = t || ''; x.style.display = t ? 'block' : 'none'; }
+  const lib = () => window.PDFLib || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'; s.onload = () => ok(window.PDFLib); s.onerror = () => no(new Error('مفيش نت')); document.head.appendChild(s); });
+  const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+  // بيرجّع iframe جاهز للطباعة. نفس النسخة ماتتجابش مرتين، والفشل مابيتحفظش
+  function awbLoad(i){
+    const h = got.get(i.id); if(h && h.ver === i.ver) return h.p; if(h) h.p.then(x => x.f.remove(), () => {});
+    const p = (async () => {
+      const d = await api('/api/preparation/desk/awb/' + encodeURIComponent(i.id), { timeout:20000, quiet:true });
+      let pdf = bytes(d.files[0]);
+      if(d.files.length > 1){ const L = await lib(), m = await L.PDFDocument.create(); for(const b of d.files){ const s = await L.PDFDocument.load(bytes(b), { ignoreEncryption:true }); (await m.copyPages(s, s.getPageIndices())).forEach(x => m.addPage(x)); } pdf = await m.save(); }
+      const f = document.createElement('iframe'), url = URL.createObjectURL(new Blob([pdf], { type:'application/pdf' })); f.className = 'pd-awbf'; f.tabIndex = -1; f.style.cssText = 'position:fixed;width:0;height:0;border:0';
+      await new Promise((ok, no) => { f.onload = ok; setTimeout(() => no(new Error('الملف مافتحش')), 10000); f.src = url; document.body.appendChild(f); }); URL.revokeObjectURL(url); window.focus();
+      return { f, at:Date.now() };
+    })();
+    got.set(i.id, { ver:i.ver, p }); p.catch(() => { if(got.get(i.id)?.p === p) got.delete(i.id); });
+    for(const k of [...got.keys()].slice(0, -6)){ const o = got.get(k); got.delete(k); o.p.then(x => x.f.remove(), () => {}); }
+    return p;
+  }
+  // واحدة ورا التانية: المتصفح بيتجاهل أمر طباعة جه وهو لسه بيجهّز اللي قبله
+  function awbPrint(i, again){
+    const k = i.id + ':' + i.ver; if(!again && sent.has(k)) return; sent.add(k);
+    line = line.then(async () => {
+      for(let n = 1; ; n++){
+        try{
+          const x = await awbLoad(i), w = 350 - (Date.now() - x.at); if(w > 0) await new Promise(s => setTimeout(s, w));   // عارض الـ PDF بيحتاج لحظة بعد التحميل
+          x.f.contentWindow.focus(); x.f.contentWindow.print(); window.focus(); awbErr('');
+          (async () => { for(let t = 1; t < 6; t++){ try{ return await api(`/api/preparation/desk/awb/${encodeURIComponent(i.id)}/printed`, { method:'POST', body:{}, quiet:true }); }catch(_){ await new Promise(s => setTimeout(s, 3000 * t)); } } })();
+          return await new Promise(s => setTimeout(s, 2000));
+        }catch(e){
+          if(n < 3){ await new Promise(s => setTimeout(s, 1500 * n)); continue; }
+          sent.delete(k); awbErr(`🏷️ بوليصة طلب ${i.no} ماطلعتش (${e.message}). اسكان «اطبع البوليصة تاني» من الكارت`); tone('net'); say('البوليصة ماطلعتش'); if(!order) refresh(true); return;
+        }
+      }
+    });
+  }
+  // بيزوّد حالة البوليصة على رسالة السكان، وبيرجّع الرسالة بعد التعديل
+  function awbOn(r){
+    const i = r.awb; if(!i) return r;
+    if(r.ev === 'awb'){ awbPrint(i, true); return r; }
+    if(!auto) return r;
+    if(r.ev === 'open'){ if(i.state === 'ready' && !i.printed) awbLoad(i).catch(() => {}); return i.state === 'none' ? { ...r, sub:`${r.sub} · بوسطة ولسه مالوش بوليصة` } : r; }
+    if(i.state === 'none') return r.ev === 'closed' ? { ...r, warn:true, msg:`طلب ${i.no} اتقفل من غير بوليصة`, sub:'المسؤول اتبلّغ. لما تتعمل، اسكان الفاتورة دي تاني تطلع', say:'اتقفل، بس مالوش بوليصة' } : r;
+    if(i.printed || sent.has(i.id + ':' + i.ver)) return r.ev === 'closed' ? { ...r, sub:'البوليصة مطبوعة قبل كده. لو مش معاك، اسكان «اطبع البوليصة تاني»' } : r;
+    awbPrint(i); return r.ev === 'closed' ? { ...r, sub:'البوليصة بتطلع دلوقتي' } : { ...r, ev:'awb', msg:`بوليصة طلب ${i.no}`, sub:'متحضّر خلاص، وبوليصته بتطلع دلوقتي', say:'البوليصة بتطلع' };
+  }
+
   // ── الرسم ──
   function msg(cls, a, b){ const m = E('pd-msg'); m.className = cls; m.children[0].textContent = a || ''; m.children[1].textContent = b || ''; }
   // 📋 v969: الفاضل من الدفعة لكل مندوب، بين طلب وطلب
@@ -19963,7 +20017,8 @@ const PrepDesk = (() => {
   function draw(hit, bad){
     const hd = E('pd-head'), L = E('pd-list'); hd.style.display = order ? 'flex' : 'none';
     if(!order){
-      L.innerHTML = batchHtml(info.batch) + (info.held.length ? `<div style="font-size:20px;font-weight:800">طلبات مركونة (${info.held.length})</div>` + info.held.map(h =>
+      const wait = (info.noAwb || []).filter(n => ![...sent].some(k => k.split(':')[0].endsWith('-' + n)));   // اللي اتبعت للطابعة دلوقتي مايتعدّش
+      L.innerHTML = batchHtml(info.batch) + (auto && wait.length ? `<div class="pd-held">اتقفلوا النهارده وبوليصتهم لسه ماطلعتش (${wait.length}): <bdi dir="ltr">${wait.map(H).join(' · ')}</bdi><small>اسكان الفاتورة تاني تطلع بوليصتها</small></div>` : '') + (info.held.length ? `<div style="font-size:20px;font-weight:800">طلبات مركونة (${info.held.length})</div>` + info.held.map(h =>
         `<div class="pd-held">${H(h.no)} · ${h.kind === 'missing' ? 'صنف ناقص' : 'متساب لبعدين'} · ${H(h.by)}${(h.missing || []).length ? `<small>${h.missing.map(x => `<bdi dir="ltr">${H(x.n)}× ${H(x.name)}</bdi>`).join('، ')}</small>` : ''}</div>`).join('') : '');
       return;
     }
@@ -19986,7 +20041,7 @@ const PrepDesk = (() => {
     while(queue.length && on){
       const q = queue[0]; let r = null;
       for(let n = 1; on && !r; n++){
-        try{ r = await api('/api/preparation/desk/scan', { method:'POST', timeout:8000, body:{ scanId:q.id, code:q.code, open:order?.id || null } }); }
+        try{ r = await api('/api/preparation/desk/scan', { method:'POST', timeout:8000, body:{ scanId:q.id, code:q.code, open:order?.id || null, auto, last:lastId } }); }
         catch(e){
           if(!e.offline && n >= 3){ r = { ev:'bad', msg:'السكان ده ماتحسبش — عيده', sub:e.message, say:'عيد آخر سكان' }; break; }
           if(n === 2 || n % 8 === 0) tone('net');
@@ -19999,10 +20054,11 @@ const PrepDesk = (() => {
     busy = false;
   }
   function show(r){
+    if(r.closed || r.again) lastId = r.closed || r.again; r = awbOn(r);
     if(r.ev === 'again'){ if(r.closed){ setOrder(null); refresh(); } return; }          // نفس الكود اتقرا مرتين
     if(r.closed || r.ev === 'gone') setOrder(null); else if(r.order) setOrder(r.order);
-    msg({ ok:'ok', closed:'ok', open:'', undo:'', full:/راجع/.test(r.msg) ? 'dates' : 'full', held:'held', dates:'dates', dates_ok:'ok' }[r.dates ? 'dates' : r.ev] ?? 'bad', r.msg, r.sub); draw(r.hit, r.ev === 'bad');
-    tone(r.dates ? 'dates' : { gone:'bad' }[r.ev] || r.ev); say(r.say);
+    msg({ ok:'ok', closed:'ok', open:'', undo:'', full:/راجع/.test(r.msg) ? 'dates' : 'full', held:'held', dates:'dates', dates_ok:'ok', awb:'ok' }[r.dates || r.warn ? 'dates' : r.ev] ?? 'bad', r.msg, r.sub); draw(r.hit, r.ev === 'bad');
+    tone(r.dates || r.warn ? 'dates' : { gone:'bad', awb:'dates_ok' }[r.ev] || r.ev); say(r.say);
     if(!order) refresh(true);
   }
   async function refresh(keepMsg){
@@ -20035,11 +20091,15 @@ const PrepDesk = (() => {
   if(window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', () => on && voiceBtn());
 
   return {
-    open(){ on = true; E('pd').style.display = 'flex'; E('pd-who').textContent = '📦 التحضير · ' + (USER?.name || USER?.username || ''); voiceBtn(); if(order) msg('', 'طلب ' + order.no, `فاضل ${order.need - order.done} من ${order.need} قطعة`); else idle(); if(document.activeElement) document.activeElement.blur(); wake(); return refresh(); },
+    open(){ on = true; E('pd').style.display = 'flex'; E('pd-who').textContent = '📦 التحضير · ' + (USER?.name || USER?.username || ''); voiceBtn(); awbBtn(); if(order) msg('', 'طلب ' + order.no, `فاضل ${order.need - order.done} من ${order.need} قطعة`); else idle(); if(document.activeElement) document.activeElement.blur(); wake(); return refresh(); },
     // 📋 v970: «ابدأ» من القايمة = كأن الفاتورة اتسكانت
     async start(id){ await this.open(); if(order?.id !== id) push(id); },
     close(){ on = false; E('pd').style.display = 'none'; try{ lock?.release(); }catch(_){} lock = null; window.speechSynthesis?.cancel(); loadPrepOrders(); },
     voice(){ voiceOn = !voiceOn; localStorage.setItem('stars_prep_voice', voiceOn ? '1' : '0'); voiceBtn(); if(voiceOn) say('الكلام شغال'); },
+    awb(){
+      auto = !auto; localStorage.setItem(AW, auto ? '1' : '0'); awbBtn(); awbErr(''); draw(); if(document.activeElement) document.activeElement.blur();
+      if(auto && !direct) toast('الشاشة مش مفتوحة من أيقونة التحضير، فالمتصفح هيطلّع شاشة تأكيد مع كل بوليصة', 'error');
+    },
     test(){ tone('ok'); setTimeout(() => tone('bad'), 900); setTimeout(() => tone('dates'), 2300); setTimeout(() => { tone('closed'); say('تمام. اللي بعده'); }, 3600); },
     full(){ document.fullscreenElement ? document.exitFullscreen() : E('pd').requestFullscreen?.().catch(() => {}); },
     async card(){
