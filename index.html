@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
-  Stars v970 — 📋 قايمة التحضير بشكل أوضح، والبحث بيقول لو الطلب متحضّر (2026-12-29)
+  Stars v971 — 📅 تنبيه قرب الانتهاء في شاشة التحضير بصوت مختلف (2026-12-29)
   Stars v966 — ⚡ كله محفوظ على الجهاز: فتح فوري، وتبديل طلبات يغيّر الأسعار بس (2026-12-26)
   Stars v242 — ⚙️ سؤال مصدر العميل من إعدادات أوردر برو (نص/إجابات/تشغيل) (2026-11-28)
   Stars v241 — 📶 النت الضعيف: مهلة لكل طلب، حالة نت حقيقية (🟢/🟠/🔴)، وضع طلبات فوري، PIN أوفلاين (2026-11-28)
@@ -2723,7 +2723,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v970';
+const STARS_BUILD = 'v971';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -19886,7 +19886,7 @@ window.maiSend = async function(){
 #pd-top{display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid #1e293b;flex-wrap:wrap}
 #pd-top .t{font-weight:800;font-size:16px;margin-inline-end:auto}
 #pd-msg{padding:18px 24px;text-align:center;background:#1e3a8a;min-height:150px;display:flex;flex-direction:column;justify-content:center}
-#pd-msg.ok{background:#15803d}#pd-msg.bad{background:#b91c1c}#pd-msg.full{background:#0f766e}#pd-msg.held{background:#92400e}
+#pd-msg.ok{background:#15803d}#pd-msg.bad{background:#b91c1c}#pd-msg.full{background:#0f766e}#pd-msg.held{background:#92400e}#pd-msg.dates{background:#fbbf24;color:#111}
 #pd-msg b{font-size:clamp(34px,5.4vw,76px);line-height:1.25;font-weight:900;overflow-wrap:anywhere}
 #pd-msg span{font-size:clamp(20px,2.7vw,36px);font-weight:700;line-height:1.4;overflow-wrap:anywhere}
 #pd-head{display:flex;align-items:center;gap:20px;padding:12px 24px;background:#111c31}
@@ -19900,6 +19900,7 @@ window.maiSend = async function(){
 .pd-i .ph{display:flex;align-items:center;justify-content:center;font-size:28px;background:#22304a}
 .pd-i .nm{flex:1;min-width:0;font-size:clamp(18px,2vw,28px);font-weight:700;direction:ltr;text-align:left;overflow-wrap:anywhere}
 .pd-i .nm small{display:block;font-size:15px;color:#fbbf24;direction:rtl;text-align:left}
+.pd-i .nm .ex{display:inline-block;margin-top:4px;padding:1px 12px;border-radius:8px;background:#fbbf24;color:#111;font-size:18px;font-weight:800;direction:rtl}
 .pd-i .q{font-size:clamp(28px,3.4vw,46px);font-weight:900;direction:ltr;white-space:nowrap}
 #pd-net,#pd-foc{display:none;padding:10px;text-align:center;font-size:22px;font-weight:800;background:#f59e0b;color:#111}
 .pd-held{background:#2a1e0d;border:1px solid #92400e;border-radius:12px;padding:12px 16px;font-size:19px;font-weight:700}
@@ -19927,7 +19928,9 @@ const PrepDesk = (() => {
   // ── الصوت: كل حالة ليها نغمة مختلفة تتعرف من بعيد، والكلام فوقها لو المتصفح عنده صوت عربي ──
   const TONES = { ok:[[1320, 0, .11]], open:[[660, 0, .13], [990, .15, .18]], full:[[880, 0, .12], [1100, .14, .12], [1320, .28, .12], [1320, .42, .22]],
     closed:[[523, 0, .13], [659, .14, .13], [784, .28, .13], [1047, .42, .4]], held:[[700, 0, .2], [440, .22, .35]], undo:[[600, 0, .1], [600, .15, .1]],
-    bad:[[150, 0, .32, 1], [150, .4, .5, 1]], net:[[300, 0, .15, 1], [300, .25, .15, 1], [300, .5, .15, 1]] };
+    bad:[[150, 0, .32, 1], [150, .4, .5, 1]],
+    dates:[[1500, 0, .09], [950, .12, .09], [1500, .24, .09], [950, .36, .09], [1500, .48, .09], [950, .6, .22]], dates_ok:[[784, 0, .1], [1175, .12, .2]],   // سرينة: مش شبه الصح ولا الغلط
+     net:[[300, 0, .15, 1], [300, .25, .15, 1], [300, .5, .15, 1]] };
   function tone(k){
     try{
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if(ctx.state === 'suspended') ctx.resume();
@@ -19968,7 +19971,7 @@ const PrepDesk = (() => {
     hd.querySelector('i').style.width = (order.need ? 100 * order.done / order.need : 0) + '%';
     const rows = [...order.items].sort((a, b) => (a.done >= a.need) - (b.done >= b.need));   // اللي لسه فوق
     L.innerHTML = rows.map(i => `<div class="pd-i ${i.done >= i.need ? 'd' : ''} ${i.key === hit ? (bad ? 'hitbad' : 'hit') : ''}">${i.img ? `<img src="${H(i.img)}" alt="">` : '<div class="ph">📦</div>'}
-      <div class="nm">${H(i.name)}${i.coded ? '' : '<small>مالوش باركود: اتأكد من الاسم، واسكان كوده من ورقة الأصناف أو «قطعة من غير باركود» من الكارت</small>'}</div><div class="q">${i.done >= i.need ? '✓ ' : ''}${i.done}/${i.need}</div></div>`).join('');
+      <div class="nm">${H(i.name)}${i.exp ? `<div><span class="ex">راجع التاريخ: <bdi dir="ltr">${H(i.exp)}</bdi></span></div>` : ''}${i.coded ? '' : '<small>مالوش باركود: اتأكد من الاسم، واسكان كوده من ورقة الأصناف أو «قطعة من غير باركود» من الكارت</small>'}</div><div class="q">${i.done >= i.need ? '✓ ' : ''}${i.done}/${i.need}</div></div>`).join('');
     const h = L.querySelector('.hit,.hitbad'); if(h) h.scrollIntoView({ block:'nearest' });
   }
   const idle = () => { msg('', 'اسكان الفاتورة', `الكود اللي فوق · اتحضّر النهارده ${info.done}`); draw(); };
@@ -19998,8 +20001,8 @@ const PrepDesk = (() => {
   function show(r){
     if(r.ev === 'again'){ if(r.closed){ setOrder(null); refresh(); } return; }          // نفس الكود اتقرا مرتين
     if(r.closed || r.ev === 'gone') setOrder(null); else if(r.order) setOrder(r.order);
-    msg({ ok:'ok', closed:'ok', open:'', undo:'', full:'full', held:'held' }[r.ev] ?? 'bad', r.msg, r.sub); draw(r.hit, r.ev === 'bad');
-    tone({ gone:'bad' }[r.ev] || r.ev); say(r.say);
+    msg({ ok:'ok', closed:'ok', open:'', undo:'', full:/راجع/.test(r.msg) ? 'dates' : 'full', held:'held', dates:'dates', dates_ok:'ok' }[r.dates ? 'dates' : r.ev] ?? 'bad', r.msg, r.sub); draw(r.hit, r.ev === 'bad');
+    tone(r.dates ? 'dates' : { gone:'bad' }[r.ev] || r.ev); say(r.say);
     if(!order) refresh(true);
   }
   async function refresh(keepMsg){
@@ -20037,7 +20040,7 @@ const PrepDesk = (() => {
     async start(id){ await this.open(); if(order?.id !== id) push(id); },
     close(){ on = false; E('pd').style.display = 'none'; try{ lock?.release(); }catch(_){} lock = null; window.speechSynthesis?.cancel(); loadPrepOrders(); },
     voice(){ voiceOn = !voiceOn; localStorage.setItem('stars_prep_voice', voiceOn ? '1' : '0'); voiceBtn(); if(voiceOn) say('الكلام شغال'); },
-    test(){ tone('ok'); setTimeout(() => tone('bad'), 900); setTimeout(() => { tone('closed'); say('تمام. اللي بعده'); }, 2300); },
+    test(){ tone('ok'); setTimeout(() => tone('bad'), 900); setTimeout(() => tone('dates'), 2300); setTimeout(() => { tone('closed'); say('تمام. اللي بعده'); }, 3600); },
     full(){ document.fullscreenElement ? document.exitFullscreen() : E('pd').requestFullscreen?.().catch(() => {}); },
     async card(){
       let d; try{ d = await api('/api/preparation/desk/card'); }catch(e){ return toast('❌ ' + e.message, 'error'); }
