@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
+  Stars v973 — 📶 شاشة التحضير بتشتغل من اللاب نفسه: النت الواقف أو البطيء مابيوقفش السكان ولا القفل ولا البوليصة (2026-12-29)
   Stars v972 — 🏷️ بوليصة بوسطة بتطلع لوحدها مع قفل الفاتورة في شاشة التحضير (2026-12-29)
   Stars v971 — 📅 تنبيه قرب الانتهاء في شاشة التحضير بصوت مختلف (2026-12-29)
   Stars v966 — ⚡ كله محفوظ على الجهاز: فتح فوري، وتبديل طلبات يغيّر الأسعار بس (2026-12-26)
@@ -2724,7 +2725,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v972';
+const STARS_BUILD = 'v973';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -2983,7 +2984,7 @@ async function api(path, opts = {}){
       //   (نسخة سيرفر مش شايفة التوكن، أو صلاحية) مش من الجلسة كلها
       let sessionDead = true;
       try { const p = await fetch(API_URL.replace(/\/$/,'') + '/api/auth/ping', { headers: { Authorization: 'Bearer ' + TOKEN } }); sessionDead = (p.status === 401); } catch(_) { sessionDead = false; }
-      if(sessionDead){ logout(); throw new Error('انتهت صلاحية الجلسة'); }
+      if(sessionDead){ logout(true); throw new Error('انتهت صلاحية الجلسة'); }
       console.warn('[v129] 401 من', path, 'بس الجلسة سليمة — مش هنعمل logout');
       throw new Error(data.error || 'غير مصرح لهذا الطلب');
     }
@@ -3185,7 +3186,8 @@ function _sha256Fallback(str){
   return H.map(n => n.toString(16).padStart(8, '0')).join('');
 }
 
-function logout(){
+function logout(force){
+  if(typeof PrepDesk !== 'undefined' && PrepDesk.leaving(force === true)) return;   // 📶 v973: شغل لسه ماترفعش
   if(USER && USER.viewOnly && localStorage.getItem('stars_admin_back')){ adminViewCourierBack(); return; }   // 👁️ v929: الخروج من وضع المشاهدة يرجّعك للأدمن
   TOKEN = '';
   USER = null;
@@ -19903,6 +19905,9 @@ window.maiSend = async function(){
 .pd-i .nm small{display:block;font-size:15px;color:#fbbf24;direction:rtl;text-align:left}
 .pd-i .nm .ex{display:inline-block;margin-top:4px;padding:1px 12px;border-radius:8px;background:#fbbf24;color:#111;font-size:18px;font-weight:800;direction:rtl}
 .pd-i .q{font-size:clamp(28px,3.4vw,46px);font-weight:900;direction:ltr;white-space:nowrap}
+#pd-net.off{background:#334155;color:#e2e8f0;font-size:18px;font-weight:700}
+#pd-loc{font-size:15px;font-weight:700;color:#94a3b8}
+.pd-al{background:#7f1d1d;border:2px solid #ef4444;border-radius:12px;padding:12px 16px;font-size:21px;font-weight:800;display:flex;gap:14px;align-items:center}.pd-al span{flex:1}.pd-al small{display:block;color:#fecaca;font-size:17px;font-weight:600}.pd-al button{font:inherit;font-size:17px;border:0;border-radius:9px;padding:8px 18px;background:#fff;color:#7f1d1d;cursor:pointer}
 #pd-net,#pd-foc,#pd-awbx{display:none;padding:10px;text-align:center;font-size:22px;font-weight:800;background:#f59e0b;color:#111}
 .pd-held{background:#2a1e0d;border:1px solid #92400e;border-radius:12px;padding:12px 16px;font-size:19px;font-weight:700}
 .pd-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
@@ -19913,7 +19918,7 @@ window.maiSend = async function(){
 .pd-held small{display:block;color:#fcd34d;font-size:16px;font-weight:600}
 </style>
 <div id="pd">
-  <div id="pd-top"><div class="t" id="pd-who"></div>
+  <div id="pd-top"><div class="t"><span id="pd-who"></span> <span id="pd-loc"></span></div>
     <button onclick="PrepDesk.test()">🔊 جرّب الصوت</button><button id="pd-voice" onclick="PrepDesk.voice()"></button><button id="pd-awb" onclick="PrepDesk.awb()"></button>
     <button onclick="PrepDesk.full()">⛶ ملء الشاشة</button><button onclick="PrepDesk.card()">🖨️ كارت الأكواد</button><button onclick="PrepDesk.close()">القايمة</button></div>
   <div id="pd-net"></div><div id="pd-awbx"></div><div id="pd-foc">⚠️ السكانر مش واصل للشاشة — دوس هنا مرة واحدة</div>
@@ -19921,6 +19926,7 @@ window.maiSend = async function(){
   <div id="pd-head"><div class="no"></div><div class="bar"><i></i></div><div class="n"></div></div>
   <div id="pd-list"></div>
 </div>
+<script src="./prep-core.js?v=1"></script>
 <script>
 const PrepDesk = (() => {
   const E = id => document.getElementById(id), LS = 'stars_prep_open', H = s => escapeHtml(String(s ?? ''));
@@ -19962,13 +19968,20 @@ const PrepDesk = (() => {
   function awbErr(t){ const x = E('pd-awbx'); x.textContent = t || ''; x.style.display = t ? 'block' : 'none'; }
   const lib = () => window.PDFLib || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'; s.onload = () => ok(window.PDFLib); s.onerror = () => no(new Error('مفيش نت')); document.head.appendChild(s); });
   const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+  // ملف البوليصة: المحفوظ على اللاب، ولو مش موجود أو اتغيّر بيتجاب ويتحفظ. الكراتين بتتدمج وقت التنزيل عشان الطباعة ماتحتاجش نت
+  async function awbFile(i){
+    const h = await db.get('awb', i.id).catch(() => null); if(h && h.ver === i.ver) return h.pdf;
+    const d = await api('/api/preparation/desk/awb/' + encodeURIComponent(i.id), { timeout:20000, quiet:true });
+    let pdf = bytes(d.files[0]);
+    if(d.files.length > 1){ const L = await lib(), m = await L.PDFDocument.create(); for(const b of d.files){ const s = await L.PDFDocument.load(bytes(b), { ignoreEncryption:true }); (await m.copyPages(s, s.getPageIndices())).forEach(x => m.addPage(x)); } pdf = await m.save(); }
+    await db.put('awb', { id:i.id, ver:d.ver || i.ver, pdf, at:Date.now() }).then(() => awHave.set(i.id, d.ver || i.ver), () => {});
+    return pdf;
+  }
   // بيرجّع iframe جاهز للطباعة. نفس النسخة ماتتجابش مرتين، والفشل مابيتحفظش
   function awbLoad(i){
     const h = got.get(i.id); if(h && h.ver === i.ver) return h.p; if(h) h.p.then(x => x.f.remove(), () => {});
     const p = (async () => {
-      const d = await api('/api/preparation/desk/awb/' + encodeURIComponent(i.id), { timeout:20000, quiet:true });
-      let pdf = bytes(d.files[0]);
-      if(d.files.length > 1){ const L = await lib(), m = await L.PDFDocument.create(); for(const b of d.files){ const s = await L.PDFDocument.load(bytes(b), { ignoreEncryption:true }); (await m.copyPages(s, s.getPageIndices())).forEach(x => m.addPage(x)); } pdf = await m.save(); }
+      const pdf = await awbFile(i);
       const f = document.createElement('iframe'), url = URL.createObjectURL(new Blob([pdf], { type:'application/pdf' })); f.className = 'pd-awbf'; f.tabIndex = -1; f.style.cssText = 'position:fixed;width:0;height:0;border:0';
       await new Promise((ok, no) => { f.onload = ok; setTimeout(() => no(new Error('الملف مافتحش')), 10000); f.src = url; document.body.appendChild(f); }); URL.revokeObjectURL(url); window.focus();
       return { f, at:Date.now() };
@@ -19985,11 +19998,11 @@ const PrepDesk = (() => {
         try{
           const x = await awbLoad(i), w = 350 - (Date.now() - x.at); if(w > 0) await new Promise(s => setTimeout(s, w));   // عارض الـ PDF بيحتاج لحظة بعد التحميل
           x.f.contentWindow.focus(); x.f.contentWindow.print(); window.focus(); awbErr('');
-          (async () => { for(let t = 1; t < 6; t++){ try{ return await api(`/api/preparation/desk/awb/${encodeURIComponent(i.id)}/printed`, { method:'POST', body:{}, quiet:true }); }catch(_){ await new Promise(s => setTimeout(s, 3000 * t)); } } })();
+          const S = L.get(i.id); if(S?.awb){ S.awb.printed = new Date().toISOString(); keep(S); } later({ k:'print', id:uid(), order:i.id });
           return await new Promise(s => setTimeout(s, 2000));
         }catch(e){
-          if(n < 3){ await new Promise(s => setTimeout(s, 1500 * n)); continue; }
-          sent.delete(k); awbErr(`🏷️ بوليصة طلب ${i.no} ماطلعتش (${e.message}). اسكان «اطبع البوليصة تاني» من الكارت`); tone('net'); say('البوليصة ماطلعتش'); if(!order) refresh(true); return;
+          if(n < 3 && !e.offline){ await new Promise(s => setTimeout(s, 1500 * n)); continue; }
+          sent.delete(k); awbErr(`🏷️ بوليصة طلب ${i.no} ماطلعتش (${e.message}). ${e.offline ? 'لما النت يرجع اسكان الفاتورة تاني' : 'اسكان «اطبع البوليصة تاني» من الكارت'}`); tone('net'); say('البوليصة ماطلعتش'); if(!order) refresh(true); return;
         }
       }
     });
@@ -20015,58 +20028,253 @@ const PrepDesk = (() => {
       <div class="pd-b">${b.couriers.map(g => `<div class="${g.left ? '' : 'd'}"><b><bdi>${H(g.name)}</bdi><span>${g.left ? 'فاضل ' + g.left : 'خلص'}</span></b>${bar(g.done, g.total)}<small>${g.nos.length ? `<bdi dir="ltr">${g.nos.map(H).join(' · ')}</bdi>` : `خلص ${g.done} من ${g.total}`}</small></div>`).join('')}</div>`;
   }
   function draw(hit, bad){
-    const hd = E('pd-head'), L = E('pd-list'); hd.style.display = order ? 'flex' : 'none';
+    const hd = E('pd-head'), box = E('pd-list'); hd.style.display = order ? 'flex' : 'none';
     if(!order){
-      const wait = (info.noAwb || []).filter(n => ![...sent].some(k => k.split(':')[0].endsWith('-' + n)));   // اللي اتبعت للطابعة دلوقتي مايتعدّش
-      L.innerHTML = batchHtml(info.batch) + (auto && wait.length ? `<div class="pd-held">اتقفلوا النهارده وبوليصتهم لسه ماطلعتش (${wait.length}): <bdi dir="ltr">${wait.map(H).join(' · ')}</bdi><small>اسكان الفاتورة تاني تطلع بوليصتها</small></div>` : '') + (info.held.length ? `<div style="font-size:20px;font-weight:800">طلبات مركونة (${info.held.length})</div>` + info.held.map(h =>
+      const own = [...L.values()].filter(S => S.done && today(S.done.at) && S.awb && !S.awb.printed && !S.block).map(S => S.awb.no), wait = [...new Set([...own, ...(info.noAwb || []).filter(n => !L.get('SH-' + n)?.awb?.printed)])].filter(n => ![...sent].some(k => k.split(':')[0].endsWith('-' + n)));   // اللي اتبعت للطابعة دلوقتي مايتعدّش
+      box.innerHTML = alertHtml() + batchHtml(info.batch) + (auto && wait.length ? `<div class="pd-held">اتقفلوا النهارده وبوليصتهم لسه ماطلعتش (${wait.length}): <bdi dir="ltr">${wait.map(H).join(' · ')}</bdi><small>اسكان الفاتورة تاني تطلع بوليصتها</small></div>` : '') + (info.held.length ? `<div style="font-size:20px;font-weight:800">طلبات مركونة (${info.held.length})</div>` + info.held.map(h =>
         `<div class="pd-held">${H(h.no)} · ${h.kind === 'missing' ? 'صنف ناقص' : 'متساب لبعدين'} · ${H(h.by)}${(h.missing || []).length ? `<small>${h.missing.map(x => `<bdi dir="ltr">${H(x.n)}× ${H(x.name)}</bdi>`).join('، ')}</small>` : ''}</div>`).join('') : '');
       return;
     }
     hd.querySelector('.no').textContent = '#' + order.no; hd.querySelector('.n').textContent = `${order.done} من ${order.need}`;
     hd.querySelector('i').style.width = (order.need ? 100 * order.done / order.need : 0) + '%';
     const rows = [...order.items].sort((a, b) => (a.done >= a.need) - (b.done >= b.need));   // اللي لسه فوق
-    L.innerHTML = rows.map(i => `<div class="pd-i ${i.done >= i.need ? 'd' : ''} ${i.key === hit ? (bad ? 'hitbad' : 'hit') : ''}">${i.img ? `<img src="${H(i.img)}" alt="">` : '<div class="ph">📦</div>'}
+    box.innerHTML = alertHtml() + rows.map(i => `<div class="pd-i ${i.done >= i.need ? 'd' : ''} ${i.key === hit ? (bad ? 'hitbad' : 'hit') : ''}">${i.img ? `<img src="${H(thumb(i.img))}" alt="" onerror="this.style.visibility='hidden'">` : '<div class="ph">📦</div>'}
       <div class="nm">${H(i.name)}${i.exp ? `<div><span class="ex">راجع التاريخ: <bdi dir="ltr">${H(i.exp)}</bdi></span></div>` : ''}${i.coded ? '' : '<small>مالوش باركود: اتأكد من الاسم، واسكان كوده من ورقة الأصناف أو «قطعة من غير باركود» من الكارت</small>'}</div><div class="q">${i.done >= i.need ? '✓ ' : ''}${i.done}/${i.need}</div></div>`).join('');
-    const h = L.querySelector('.hit,.hitbad'); if(h) h.scrollIntoView({ block:'nearest' });
+    const h = box.querySelector('.hit,.hitbad'); if(h) h.scrollIntoView({ block:'nearest' });
   }
-  const idle = () => { msg('', 'اسكان الفاتورة', `الكود اللي فوق · اتحضّر النهارده ${info.done}`); draw(); };
+  const idle = () => { msg('', 'اسكان الفاتورة', `الكود اللي فوق · اتحضّر النهارده ${Math.max(info.done || 0, [...L.values()].filter(S => S.done && today(S.done.at)).length)}`); draw(); };
   function setOrder(o){ order = o; if(o) localStorage.setItem(LS, o.id); else localStorage.removeItem(LS); }
 
-  // ── السكان: طابور بالترتيب، وكل سكان ليه رقم ثابت فالإعادة ماتتحسبش مرتين ──
-  function push(code){
-    queue.push({ code, id:(crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random()) }); pump();
+  // ── 📶 v973: الشغل كله من نسخة على اللاب ──
+  //   الطلبات وبوالصها بتنزل في الخلفية، والسكان بيترد عليه من هنا في لحظتها بنفس قواعد السيرفر (prep-core.js)،
+  //   وكل خطوة بتتحفظ على اللاب وتترفع لوحدها بالترتيب. السيرفر هو الحكم: لو رفض حاجة اتعملت هنا بيطلع تنبيه أحمر
+  const L = new Map(), awHave = new Map(), today = t => new Date(t).toDateString() === new Date().toDateString(), uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random();
+  const me = () => String(USER?.id || USER?.username || ''), whoAmI = () => ({ name:info.me || USER?.name || USER?.username || '', admin:!!info.admin });
+  let out = [], alerts = [], offline = false, sending = false, coreOk = false, started = null, lastScan = 0, seq = 0, retry = 1500;
+  const thumb = u => { try{ const x = new URL(u); if(x.hostname === 'cdn.shopify.com') x.searchParams.set('width', '240'); return x.href; }catch(_){ return u; } };
+  const db = (() => {
+    let p = null;
+    const con = () => p || (p = new Promise((ok, no) => { const q = indexedDB.open('stars_prep', 1); q.onupgradeneeded = () => { for(const [n, k] of [['orders', 'id'], ['awb', 'id'], ['out', 'id'], ['meta', 'k']]) q.result.createObjectStore(n, { keyPath:k }); }; q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }));
+    const run = (st, mode, f) => con().then(d => new Promise((ok, no) => { const t = d.transaction(st, mode), q = f(t.objectStore(st)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }));
+    return { get:(s, k) => run(s, 'readonly', o => o.get(k)), all:s => run(s, 'readonly', o => o.getAll()), keys:s => run(s, 'readonly', o => o.getAllKeys()), put:(s, v) => run(s, 'readwrite', o => o.put(v)),
+      many:(s, v, del = []) => run(s, 'readwrite', o => { v.forEach(x => o.put(x)); del.forEach(k => o.delete(k)); }), del:(s, k) => run(s, 'readwrite', o => { [].concat(k).forEach(x => o.delete(x)); }), clear:s => run(s, 'readwrite', o => o.clear()) };
+  })();
+  const keep = S => { S.t = Date.now(); db.put('orders', S).catch(() => {}); };
+  const mine = () => out.filter(x => x.who === me()), waiting = id => out.some(x => (x.open || x.order || x.oid) === id);
+  const saveMeta = () => db.put('meta', { k:'info', who:me(), info, alerts, at:Date.now() }).catch(() => {});
+
+  // مرة واحدة مع أول فتح: اللي على اللاب يطلع في الذاكرة، وبعدها المزامنة في الخلفية
+  function startLocal(){
+    return started || (started = (async () => {
+      try{
+        const m = await db.get('meta', 'info'); out = (await db.all('out')).sort((a, b) => a.n - b.n); seq = out.at(-1)?.n || 0;
+        if(m && m.who !== me()) await wipe();   // محضّر تاني على نفس اللاب
+        else{
+          const old = Date.now() - 3 * 864e5, dead = []; if(m){ info = { ...info, ...m.info }; alerts = m.alerts || []; }
+          for(const S of await db.all('orders')) (S.t || 0) > old || waiting(S.id) ? L.set(S.id, S) : dead.push(S.id);
+          if(dead.length) db.del('orders', dead).catch(() => {});
+          const dw = []; for(const a of await db.all('awb')) a.at > old ? awHave.set(a.id, a.ver) : dw.push(a.id); if(dw.length) db.del('awb', dw).catch(() => {});
+        }
+        coreOk = !!window.PrepCore && (info.v === undefined ? false : info.v === PrepCore.V);
+        const id = localStorage.getItem(LS), S = id && coreOk && L.get(id); if(S && S.prog && !S.hold && !S.done && !order) openView(S);
+        navigator.storage?.persist?.().catch(() => {});
+      }catch(e){ console.warn('[prep] local:', e); }
+      netBar(); syncPack(); send(); setTimeout(warm, 3000);
+    })());
   }
+  setInterval(() => { if(on && started){ syncPack(); send(); } }, 60000);
+  window.addEventListener('online', () => { if(on && started){ retry = 1500; send(); syncPack(); } });
+  function openView(S){ setOrder(PrepCore.view(S, S.items, S.cnt)); msg('', 'طلب ' + order.no, `فاضل ${order.need - order.done} من ${order.need} قطعة`); draw(); }
+  async function wipe(){ L.clear(); awHave.clear(); alerts = []; info = { held:[], done:0 }; for(const h of got.values()) h.p.then(x => x.f.remove(), () => {}); got.clear(); localStorage.removeItem(LS); await Promise.all(['orders', 'awb', 'meta'].map(s => db.clear(s))); }
+  // خروج: بيانات العملاء والبوالص بتتمسح من اللاب. لو فيه شغل لسه ماترفعش بنوقف الخروج
+  function leaving(force){
+    if(!on && !started) return false;
+    if(!force && mine().length){ toast(`فيه شغل لسه ماترفعش (${mine().length}). استنى النت يرجع وبعدين اخرج`, 'error', 6000); send(); return true; }
+    on = false; E('pd').style.display = 'none'; setOrder(null); started = null; wipe().catch(() => {}); return false;
+  }
+
+  function netBar(){
+    const n = mine().length, other = out.length - n, x = E('pd-net');
+    if(offline || other){ x.className = 'off'; x.textContent = offline ? `📶 مفيش نت. كمّل عادي، كل حاجة محفوظة على اللاب${n ? ` (${n} لسه ماترفعش)` : ''}` : `فيه ${other} خطوة لسه ماترفعتش من محضّر تاني (${out.find(z => z.who !== me())?.by || ''}). لازم يدخل بحسابه عشان تترفع`; x.style.display = 'block'; } else x.style.display = 'none';
+    const due = [...L.values()].filter(S => !S.done && !S.block && !S.gone), aw = due.filter(S => S.awb?.state === 'ready' && awHave.get(S.id) === S.awb.ver).length;
+    E('pd-loc').textContent = coreOk && L.size ? `💾 ${due.length} طلب · ${aw} بوليصة على اللاب` : '';
+  }
+  const setNet = off => { if(offline !== off){ offline = off; if(!off) retry = 1500; } netBar(); };
+
+  // ── التنزيل: المتغيّر بس ──
+  let packing = false;
+  async function syncPack(){
+    if(packing || !window.PrepCore) return; packing = true;
+    const t0 = Date.now(), held = new Set(out.map(x => x.open || x.order || x.oid));
+    try{
+      const d = await api('/api/preparation/desk/pack', { method:'POST', timeout:25000, quiet:true, body:{ have:Object.fromEntries([...L.values()].map(S => [S.id, S.ver || ''])) } });
+      info.v = d.v; info.me = d.me || info.me; info.admin = !!d.admin; coreOk = d.v === PrepCore.V; setNet(false);
+      const put = []; for(const N of d.orders) put.push(merge(N, held, t0));
+      const gone = d.drop.filter(x => !waiting(x) && order?.id !== x); gone.forEach(x => { L.delete(x); awHave.delete(x); });
+      if(put.length || gone.length) await db.many('orders', put, gone); if(gone.length) db.del('awb', gone).catch(() => {});
+      saveMeta(); if(!order) draw();
+    }catch(e){ if(e.offline) setNet(true); else console.warn('[prep] pack:', e.message); }
+    packing = false; netBar(); warm();
+  }
+  // الطلب اللي اتفتح دلوقتي: آخر حالة ليه من السيرفر في الخلفية (اتلغى؟ اتعدّل؟ بوليصته اتغيّرت؟)
+  async function one(id){
+    if(offline) return; const t0 = Date.now(), S = L.get(id);
+    try{ const d = await api('/api/preparation/desk/pack', { method:'POST', timeout:10000, quiet:true, body:{ have:{ [id]:'' }, only:true } }); for(const N of d.orders){ const v = S?.awb?.ver, M = merge(N, new Set([id]), t0); db.put('orders', M).catch(() => {}); if(auto && order?.id === id && M.awb?.state === 'ready' && !M.awb.printed && M.awb.ver !== v) awbLoad(M.awb).catch(() => {}); } }catch(e){ if(e.offline) setNet(true); }
+  }
+  // نسخة السيرفر بتكسب، إلا لو على اللاب شغل أحدث منها: ساعتها بناخد الأصناف والحالة ونسيب العدّ
+  function merge(N, held, t0){
+    const S = L.get(N.id); N.t = Date.now();
+    if(S && (held.has(N.id) || waiting(N.id) || order?.id === N.id || (S.t0 || 0) > t0)){
+      const sig = x => x.items.map(i => i.key + i.need).sort().join('|'), was = sig(S), blk = S.block;
+      Object.assign(S, { block:N.block, gone:N.gone, branch:N.branch, unsure:N.unsure, qr:N.qr, customer:N.customer, ver:'' }); if(N.items.length) S.items = N.items;
+      if(N.awb) S.awb = { ...N.awb, printed:N.awb.printed || (S.awb?.ver === N.awb.ver ? S.awb.printed : null) }; else if(!N.block) S.awb = null;
+      if(order?.id === S.id){
+        if(S.block && !blk){ show({ ...PrepCore.step(S, { code:'-', who:whoAmI(), at:Date.now() }).r }); }
+        else if(N.items.length && was !== sig(S)){ setOrder(PrepCore.view(S, S.items, S.cnt)); msg('dates', 'الطلب اتعدّل', 'راجع القايمة وكمّل'); draw(); tone('dates'); say('الطلب اتعدّل. راجع القايمة'); }
+      }
+      return S;
+    }
+    L.set(N.id, N); return N;
+  }
+
+  // ── البوالص والصور: واحدة واحدة، وبتقف طول ما المحضّر بيسكان ──
+  let warming = false; const seen = new Set();
+  async function warm(){
+    if(warming || !on) return; warming = true;
+    try{
+      while(on && !offline){
+        if(Date.now() - lastScan < 2000 || sending){ await new Promise(s => setTimeout(s, 1000)); continue; }
+        const due = [...L.values()].filter(S => !S.block && !S.gone && S.awb?.state === 'ready' && !S.awb.printed && awHave.get(S.id) !== S.awb.ver && !(S.awbNo > Date.now()));
+        const S = auto && (due.find(S => S.id === order?.id) || due.find(S => S.done) || due[0]);
+        if(S){ try{ await awbFile(S.awb); if(awHave.get(S.id) !== S.awb.ver){ S.awb.ver = awHave.get(S.id) || S.awb.ver; } }catch(e){ if(e.offline) setNet(true); S.awbNo = Date.now() + 120000; } netBar(); await new Promise(s => setTimeout(s, 500)); continue; }
+        const img = [...L.values()].filter(S => !S.done).flatMap(S => S.items).map(i => i.img && thumb(i.img)).find(u => u && !seen.has(u)); if(!img) break;
+        seen.add(img); await new Promise(s => { const x = new Image(); x.onload = x.onerror = s; setTimeout(s, 5000); x.src = img; }); await new Promise(s => setTimeout(s, 60));
+      }
+      const used = [...awHave.keys()].filter(id => { const S = L.get(id); return !S || S.block || (S.awb?.printed && Date.now() - new Date(S.awb.printed) > 6 * 3600e3); });
+      if(used.length){ used.forEach(x => awHave.delete(x)); db.del('awb', used).catch(() => {}); }
+    }finally{ warming = false; }
+  }
+
+  // ── الرفع: بالترتيب، وكل خطوة ليها رقم ثابت فإعادة الرفع مابتتحسبش مرتين ──
+  function later(x){ const q = { ...x, n:++seq, at:Date.now(), who:me(), by:whoAmI().name }; out.push(q); q.saved = db.put('out', { ...q }).catch(() => {}); netBar(); send(); }
+  let retryT = null;
+  async function send(){
+    if(sending || !TOKEN) return; const rows = mine().slice(0, 40); if(!rows.length) return; sending = true; clearTimeout(retryT);
+    try{
+      await Promise.all(rows.map(x => x.saved));
+      const d = await api('/api/preparation/desk/sync', { method:'POST', timeout:20000, quiet:true, body:{ list:rows.map(x => ({ k:x.k, id:x.id, code:x.code, open:x.open, order:x.order, auto:x.auto, ev:x.ev, ago:Math.max(0, Date.now() - x.at) })) } });
+      const ok = new Set(d.out.map(x => x.id)); out = out.filter(x => !ok.has(x.id)); await db.del('out', [...ok]).catch(() => {}); setNet(false);
+      settle(rows, d);
+    }catch(e){ if(e.offline) setNet(true); else console.warn('[prep] sync:', e.message); retryT = setTimeout(send, retry); retry = Math.min(15000, retry * 1.6); sending = false; return; }
+    sending = false; if(mine().length) send(); else{ if(!order) refresh(true); warm(); }
+  }
+  // رد السيرفر على اللي اتعمل هنا
+  function settle(rows, d){
+    const by = new Map(rows.map(x => [x.id, x]));
+    for(const z of d.out){
+      const x = by.get(z.id), r = z.r; if(!r) continue;
+      if(!z.no){ if(x.ev === 'closed' && r.ev === 'closed' && !order && x.n === shown && Date.now() - x.at < 8000 && /خلصت/.test(r.msg)){ msg('ok', r.msg, r.sub); say(r.say); } continue; }   // آخر طلب لمندوبه أو في الدفعة
+      const id = x.open || x.oid, N = d.orders.find(o => o.id === id), no = PrepCore.shortId(id), busyMine = waiting(id);
+      if(x.ev === 'closed'){
+        const S = L.get(id); if(N){ N.t = Date.now(); if(S?.awb?.printed && N.awb && !N.awb.printed) N.awb.printed = S.awb.printed; L.set(id, N); db.put('orders', N).catch(() => {}); }
+        if(N?.done && !N.block && N.done.by === whoAmI().name) continue;
+        alarm(id, N?.block ? `${N.block} بعد ما اتحضّر` : N?.done ? `طلب ${no} كان متحضّر خلاص` : `طلب ${no} ماتقفلش على السيستم`, N?.block ? 'ماتسلّموش، ورجّع الحاجة للرف' : N?.done ? `حضّره ${N.done.by || 'حد تاني'}. راجع الكرتونة` : `${r.msg}${r.sub ? ' — ' + r.sub : ''}. اسكان الفاتورة تاني`);
+      }else if(!busyMine && N){
+        N.t = Date.now(); L.set(id, N); db.put('orders', N).catch(() => {});
+        if(order?.id === id){ if(N.block || N.done || N.busy || x.ev === 'open'){ setOrder(null); show({ ...r, ev:'gone', order:null, closed:null }); } else{ setOrder(PrepCore.view(N, N.items, N.cnt)); show({ ...r, ev:'bad', order }); } }
+      }
+    }
+  }
+  function alarm(id, a, b){ alerts = alerts.filter(x => x.id !== id).concat({ id, a, b, at:Date.now() }).slice(-20); saveMeta(); draw(); tone('bad'); say(a); }
+  function clearAlert(id){ alerts = alerts.filter(x => x.id !== id); saveMeta(); draw(); }
+  const alertHtml = () => alerts.map(x => `<div class="pd-al"><span>${H(x.a)}<small>${H(x.b)}</small></span><button onclick="PrepDesk.clearAlert('${H(x.id)}');this.blur()">تمام</button></div>`).join('');
+
+  // ── السكان ──
+  let shown = 0;
+  const awOf = S => S?.awb ? { ...S.awb } : undefined;
+  // بيرجّع الرد من اللاب، أو null لو لازم السيرفر
+  function local(code){
+    if(!coreOk) return null; const C = PrepCore, at = Date.now(), who = whoAmI(), up = code.trim().toUpperCase(), isCtl = C.CARD.some(c => c.code === up);
+    if(up === 'OP-AWB'){
+      const S = (lastId && L.get(lastId)) || [...L.values()].filter(S => S.done?.by === who.name && S.awb && at - new Date(S.done.at) < 12 * 3600e3).sort((a, b) => new Date(b.done.at) - new Date(a.done.at))[0];
+      if(!S?.done || !S.awb || S.awb.state !== 'ready') return null;
+      return { ev:'awb', awb:awOf(S), msg:`بوليصة طلب ${S.awb.no}`, sub:'بتتطبع تاني', say:'البوليصة بتطلع' };
+    }
+    if(order){
+      const S = L.get(order.id); if(!S) return null; const { r, act } = C.step(S, { code, who, at });
+      if(act.length){ S.t0 = at; keep(S); later({ k:'scan', id:uid(), code, open:S.id, ev:r.ev, auto }); r.n = seq; }
+      if(r.look) return look(r, code, S); if(r.ev === 'closed') r.awb = awOf(S); return r;
+    }
+    if(isCtl || up.startsWith(C.CLOSE_PRE) || up.startsWith(C.DATES_PRE)){
+      const S = up.startsWith(C.CLOSE_PRE) && L.get(C.candidates(up.slice(C.CLOSE_PRE.length)).find(x => L.has(x))); if(S?.done && at - new Date(S.done.at) < 15000) return { ev:'again', msg:'' };
+      return { ev:'bad', msg:'مفيش فاتورة مفتوحة', sub:'اسكان الكود اللي فوق في الفاتورة الأول', say:'افتح الفاتورة الأول' };
+    }
+    if(/^\d{8,14}$/.test(up)) return { ev:'bad', msg:'اسكان الفاتورة الأول', sub:'الكود اللي فوق في الفاتورة، وبعدين المنتجات', say:'اسكان الفاتورة الأول' };
+    const S = L.get(C.candidates(code).find(x => L.has(x))); if(!S) return null;
+    if(!S.items.length && !S.block && !S.done && !S.gone && !S.branch) return null;
+    if(S.busy && at - (S.t || 0) > 15 * 60e3) S.busy = null;   // معلومة قديمة
+    const { r, act } = C.open(S, { who, at }); if(act.length){ S.t0 = at; keep(S); later({ k:'scan', id:uid(), code:S.id, open:null, oid:S.id, ev:r.ev, auto }); }
+    if(r.ev === 'open') one(S.id);
+    if(r.ev === 'open') alerts = alerts.filter(x => x.id !== S.id);
+    if(r.ev === 'open' || r.again) r.awb = awOf(S); return r;
+  }
+  // الكود مش في الطلب: اسم الصنف من اللي على اللاب، ولو مش معروف بنسأل السيرفر والرد «غلط» طالع أصلاً
+  function look(r, code, S){
+    const C = PrepCore, o = L.get(C.candidates(code).find(x => L.has(x))), no = order.no;
+    if(o?.done && !o.block) return { ...r, msg:`طلب ${C.shortId(o.id)} متحضّر خلاص`, sub:[C.doneBy(o.done), `المفتوح دلوقتي ${no}`].filter(Boolean).join(' — '), say:`الطلب ده متحضّر خلاص. المفتوح دلوقتي طلب ${no}` };
+    if(o || /^(SH|MN)-?\d+$/i.test(code)) return { ...r, msg:`اقفل فاتورة ${no} الأول`, sub:`سكانت فاتورة ${C.shortId(o?.id || code.toUpperCase())} ولسه ${no} مفتوحة`, say:`اقفل طلب ${no} الأول` };
+    const c = C.norm(code); for(const x of L.values()){ const i = x.items.find(i => i.codes.includes(c)); if(i) return { ...r, sub:i.name }; }
+    const n = ++looks; if(!offline) api('/api/preparation/desk/title?code=' + encodeURIComponent(code), { timeout:5000, quiet:true }).then(d => { if(d.t && n === looks && E('pd-msg').className === 'bad' && E('pd-msg').children[1].textContent === code) E('pd-msg').children[1].textContent = d.t; }).catch(() => {});
+    return r;
+  }
+  let looks = 0;
+
+  function push(code){
+    lastScan = Date.now(); looks++;
+    if(!queue.length && !busy){ const r = local(code); if(r){ shown = r.n || 0; return show(r); } }
+    queue.push({ code, id:uid() }); pump();
+  }
+  // الطريق القديم: طلب مش على اللاب، أو نسخة القواعد مختلفة عن السيرفر
   async function pump(){
     if(busy) return; busy = true;
     while(queue.length && on){
-      const q = queue[0]; let r = null;
+      const q = queue[0]; let r = local(q.code);
+      if(!r && coreOk && !order && offline){ r = { ev:'bad', msg:'الفاتورة دي مش محفوظة على اللاب', sub:'محتاجة النت. حضّر غيرها لحد ما يرجع', say:'الفاتورة دي محتاجة النت' }; tryNet(); }
       for(let n = 1; on && !r; n++){
-        try{ r = await api('/api/preparation/desk/scan', { method:'POST', timeout:8000, body:{ scanId:q.id, code:q.code, open:order?.id || null, auto, last:lastId } }); }
-        catch(e){
+        try{
+          while(mine().length && !offline){ await send(); if(sending) await new Promise(s => setTimeout(s, 150)); }   // اللي قبله يترفع الأول
+          r = await api('/api/preparation/desk/scan', { method:'POST', timeout:8000, body:{ scanId:q.id, code:q.code, open:order?.id || null, auto, last:lastId } }); setNet(false);
+          if(r.ev === 'open' && coreOk){ const d = await api('/api/preparation/desk/pack', { method:'POST', timeout:8000, quiet:true, body:{ have:{ [r.order.id]:'' }, only:true } }).catch(() => null); const N = d?.orders?.find(x => x.id === r.order.id); if(N){ N.t = Date.now(); L.set(N.id, N); db.put('orders', N).catch(() => {}); } }
+        }catch(e){
           if(!e.offline && n >= 3){ r = { ev:'bad', msg:'السكان ده ماتحسبش — عيده', sub:e.message, say:'عيد آخر سكان' }; break; }
+          if(e.offline && coreOk && !order){ setNet(true); r = { ev:'bad', msg:'الفاتورة دي مش محفوظة على اللاب', sub:'محتاجة النت. حضّر غيرها لحد ما يرجع', say:'الفاتورة دي محتاجة النت' }; break; }
           if(n === 2 || n % 8 === 0) tone('net');
-          E('pd-net').textContent = '📶 النت واقف — السكان محفوظ وبيتبعت لوحده، استنى'; E('pd-net').style.display = 'block';
+          const x = E('pd-net'); x.className = ''; x.textContent = '📶 النت واقف — السكان محفوظ وبيتبعت لوحده، استنى'; x.style.display = 'block';
           await new Promise(s => setTimeout(s, Math.min(4000, 700 * n)));
         }
       }
-      E('pd-net').style.display = 'none'; queue.shift(); if(r) show(r);
+      netBar(); queue.shift(); if(r) show(r);
     }
     busy = false;
   }
+  const tryNet = () => { retry = 1500; syncPack(); };
   function show(r){
     if(r.closed || r.again) lastId = r.closed || r.again; r = awbOn(r);
     if(r.ev === 'again'){ if(r.closed){ setOrder(null); refresh(); } return; }          // نفس الكود اتقرا مرتين
     if(r.closed || r.ev === 'gone') setOrder(null); else if(r.order) setOrder(r.order);
     msg({ ok:'ok', closed:'ok', open:'', undo:'', full:/راجع/.test(r.msg) ? 'dates' : 'full', held:'held', dates:'dates', dates_ok:'ok', awb:'ok' }[r.dates || r.warn ? 'dates' : r.ev] ?? 'bad', r.msg, r.sub); draw(r.hit, r.ev === 'bad');
     tone(r.dates || r.warn ? 'dates' : { gone:'bad', awb:'dates_ok' }[r.ev] || r.ev); say(r.say);
-    if(!order) refresh(true);
+    if(!order){ heldNow(); draw(); if(!mine().length) refresh(true); } netBar();
   }
+  // المركون من نسخة اللاب، فبيبان على طول حتى من غير نت
+  function heldNow(){ if(!coreOk || !L.size) return; const ids = new Set(L.keys()); info.held = [...[...L.values()].filter(S => S.hold && S.prog && !S.done && !S.block).map(S => ({ id:S.id, no:PrepCore.shortId(S.id), ...S.hold })), ...(info.held || []).filter(h => !ids.has(h.id))]; }
   async function refresh(keepMsg){
-    try{ const d = await api('/api/preparation/desk?open=' + encodeURIComponent(order?.id || localStorage.getItem(LS) || '')); info = d;
-      if(!busy && !order && d.order){ setOrder(d.order); msg('', 'طلب ' + d.order.no, `فاضل ${d.order.need - d.order.done} من ${d.order.need} قطعة`); }
+    if(coreOk && L.size && !order){ heldNow(); if(!keepMsg) idle(); else draw(); }
+    try{ const d = await api('/api/preparation/desk?open=' + encodeURIComponent(order?.id || localStorage.getItem(LS) || ''), { timeout:12000, quiet:true }); info = { ...info, ...d, order:undefined }; heldNow(); setNet(false); saveMeta();
+      if(!busy && !order && d.order && !waiting(d.order.id) && !L.get(d.order.id)?.done){ setOrder(d.order); msg('', 'طلب ' + d.order.no, `فاضل ${d.order.need - d.order.done} من ${d.order.need} قطعة`); }
       else if(!order && !d.order){ localStorage.removeItem(LS); if(!keepMsg) idle(); }
       draw();
-    }catch(e){ if(!keepMsg) msg('bad', 'الشاشة مش قادرة توصل للسيرفر', e.message); }
+    }catch(e){ if(e.offline && coreOk && L.size){ setNet(true); draw(); } else if(!keepMsg && !order) msg('bad', 'الشاشة مش قادرة توصل للسيرفر', e.message); }
   }
 
   // ── السكانر = كيبورد. بنقرا مكان الزرار مش الحرف، فاللاب لو على العربي الكود يفضل مظبوط ──
@@ -20085,13 +20293,13 @@ const PrepDesk = (() => {
   }
   window.addEventListener('keydown', key, true);
   setInterval(() => { if(on) E('pd-foc').style.display = document.hasFocus() ? 'none' : 'block'; }, 1000);
-  setInterval(() => { if(on && !order && !busy) refresh(true); }, 60000);
+  setInterval(() => { if(on && !order && !busy && !offline) refresh(true); }, 60000);
   const wake = async () => { try{ if(on && !document.hidden && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); }catch(_){} };
   document.addEventListener('visibilitychange', wake);
   if(window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', () => on && voiceBtn());
 
   return {
-    open(){ on = true; E('pd').style.display = 'flex'; E('pd-who').textContent = '📦 التحضير · ' + (USER?.name || USER?.username || ''); voiceBtn(); awbBtn(); if(order) msg('', 'طلب ' + order.no, `فاضل ${order.need - order.done} من ${order.need} قطعة`); else idle(); if(document.activeElement) document.activeElement.blur(); wake(); return refresh(); },
+    open(){ on = true; E('pd').style.display = 'flex'; E('pd-who').textContent = '📦 التحضير · ' + (USER?.name || USER?.username || ''); voiceBtn(); awbBtn(); if(order) msg('', 'طلب ' + order.no, `فاضل ${order.need - order.done} من ${order.need} قطعة`); else idle(); if(document.activeElement) document.activeElement.blur(); wake(); return startLocal().then(() => refresh()); },
     // 📋 v970: «ابدأ» من القايمة = كأن الفاتورة اتسكانت
     async start(id){ await this.open(); if(order?.id !== id) push(id); },
     close(){ on = false; E('pd').style.display = 'none'; try{ lock?.release(); }catch(_){} lock = null; window.speechSynthesis?.cancel(); loadPrepOrders(); },
@@ -20110,7 +20318,7 @@ const PrepDesk = (() => {
         img{width:38mm;height:38mm;display:block;margin:0 auto 2mm}b{display:block;font-size:22px}span{font-size:13px}</style></head><body><h1>كارت التحضير</h1><div class="g">${d.codes.map(c => `<div class="c"><img src="${c.img}"><b>${H(c.t)}</b><span>${H(c.n)}</span></div>`).join('')}</div></body></html>`);
       f.contentDocument.close(); setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); window.focus(); }, 400);
     },
-    active:() => on, push
+    active:() => on, push, leaving, clearAlert, state:() => ({ orders:L.size, out:out.length, awb:awHave.size, offline, alerts:alerts.length })
   };
 })();
 // اللاب بيفتح على شاشة السكانر على طول، والموبايل على القايمة القديمة ومعاها زرار

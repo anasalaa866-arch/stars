@@ -18,7 +18,7 @@
 //  على طول، والكاش بيشتغل وقت قطع النت بس. باقي الملفات cache-first
 //  مع تحديث في الخلفية. يعني مش هتحتاج تزوّد رقم نسخة مع كل رفعة.
 // ═══════════════════════════════════════════════════════════════════
-const CACHE = 'cafelax-stars-v278';
+const CACHE = 'cafelax-stars-v279';
 // 🖼️ صور الأصناف المصغّرة — الصفحة بتملاها (posWarmImages) وبتفضل مع كل تحديث
 const IMG_CACHE = 'cafelax-stars-img';
 
@@ -28,6 +28,7 @@ const IMG_CACHE = 'cafelax-stars-img';
 // الثابت بس — index.html متعمّد مش هنا عشان ييجي من الشبكة دايماً
 const STATIC = [
   './manifest.json',
+  './prep-core.js?v=1',
   'https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js'
 ];
 
@@ -38,6 +39,8 @@ self.addEventListener('install', event => {
     await Promise.all(STATIC.map(u =>
       cache.add(u).catch(e => console.warn('[SW] اتعدّى', u, e.message))
     ));
+    // 📶 v279: نسخة احتياطي من الصفحة. من غيرها أول فتح من غير نت بعد أي تحديث كان بيطلع فاضي (الكاش القديم بيتمسح)
+    await fetch('./', { cache:'no-store' }).then(r => r.ok && cache.put('./', r)).catch(() => {});
     await self.skipWaiting();
   })());
 });
