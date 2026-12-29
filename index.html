@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
-  Stars v967 — 📦 شاشة التحضير بالسكانر على اللاب (2026-12-29)
+  Stars v968 — 🏷️ أصناف من غير باركود في شاشة التحضير (2026-12-29)
   Stars v966 — ⚡ كله محفوظ على الجهاز: فتح فوري، وتبديل طلبات يغيّر الأسعار بس (2026-12-26)
   Stars v242 — ⚙️ سؤال مصدر العميل من إعدادات أوردر برو (نص/إجابات/تشغيل) (2026-11-28)
   Stars v241 — 📶 النت الضعيف: مهلة لكل طلب، حالة نت حقيقية (🟢/🟠/🔴)، وضع طلبات فوري، PIN أوفلاين (2026-11-28)
@@ -2723,7 +2723,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v967';
+const STARS_BUILD = 'v968';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -20019,7 +20019,7 @@ const PrepDesk = (() => {
     hd.querySelector('i').style.width = (order.need ? 100 * order.done / order.need : 0) + '%';
     const rows = [...order.items].sort((a, b) => (a.done >= a.need) - (b.done >= b.need));   // اللي لسه فوق
     L.innerHTML = rows.map(i => `<div class="pd-i ${i.done >= i.need ? 'd' : ''} ${i.key === hit ? (bad ? 'hitbad' : 'hit') : ''}">${i.img ? `<img src="${H(i.img)}" alt="">` : '<div class="ph">📦</div>'}
-      <div class="nm">${H(i.name)}${i.coded ? '' : '<small>من غير باركود — اسكان «قطعة من غير باركود» من الكارت</small>'}</div><div class="q">${i.done >= i.need ? '✓ ' : ''}${i.done}/${i.need}</div></div>`).join('');
+      <div class="nm">${H(i.name)}${i.coded ? '' : '<small>مالوش باركود: اتأكد من الاسم، واسكان كوده من ورقة الأصناف أو «قطعة من غير باركود» من الكارت</small>'}</div><div class="q">${i.done >= i.need ? '✓ ' : ''}${i.done}/${i.need}</div></div>`).join('');
     const h = L.querySelector('.hit,.hitbad'); if(h) h.scrollIntoView({ block:'nearest' });
   }
   const idle = () => { msg('', 'اسكان الفاتورة', `الكود اللي فوق · اتحضّر النهارده ${info.done}`); draw(); };
