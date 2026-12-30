@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
+  Stars v976 — ➕ السكانر في شاشة التحضير بيقرا العلامات اللي في الباركود (+ . _ / ومسافة)، ورقم الدفعة وكارت المندوب بيفتحوا ملخص طلباتهم، والباركود تحت اسم الصنف، وخانة تفتح الطلب برقمه (2026-12-30)
   Stars v975 — 👆 الطلبات المركونة في شاشة التحضير بتتفتح بالدوسة، واللي كل قطعه اتسكانت مكتوب عليه إنه فاضله القفل (2026-12-30)
   Stars v974 — 👔 كود المدير في شاشة التحضير: بيقفل الطلب كله من غير سكان كل قطعة، وشغال من غير نت (2026-12-29)
   Stars v973 — 📶 شاشة التحضير بتشتغل من اللاب نفسه: النت الواقف أو البطيء مابيوقفش السكان ولا القفل ولا البوليصة (2026-12-29)
@@ -2727,7 +2728,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v975';
+const STARS_BUILD = 'v976';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -19905,6 +19906,8 @@ window.maiSend = async function(){
 .pd-i .ph{display:flex;align-items:center;justify-content:center;font-size:28px;background:#22304a}
 .pd-i .nm{flex:1;min-width:0;font-size:clamp(18px,2vw,28px);font-weight:700;direction:ltr;text-align:left;overflow-wrap:anywhere}
 .pd-i .nm small{display:block;font-size:15px;color:#fbbf24;direction:rtl;text-align:left}
+.pd-i .nm code{display:block;font:600 clamp(16px,1.5vw,21px)/1.5 ui-monospace,Consolas,monospace;color:#93c5fd;letter-spacing:.04em}
+#pd-go{display:flex;gap:6px}#pd-go input{width:190px;font:700 18px Cairo,Tahoma,sans-serif;border:2px solid #475569;border-radius:10px;background:#0f172a;color:#fff;padding:7px 12px}#pd-go input::placeholder{color:#94a3b8;font-size:16px}#pd-go input:focus{outline:0;border-color:#60a5fa}
 .pd-i .nm .ex{display:inline-block;margin-top:4px;padding:1px 12px;border-radius:8px;background:#fbbf24;color:#111;font-size:18px;font-weight:800;direction:rtl}
 .pd-i .q{font-size:clamp(28px,3.4vw,46px);font-weight:900;direction:ltr;white-space:nowrap}
 #pd-net.off{background:#334155;color:#e2e8f0;font-size:18px;font-weight:700}
@@ -19913,16 +19916,22 @@ window.maiSend = async function(){
 #pd-net,#pd-foc,#pd-awbx{display:none;padding:10px;text-align:center;font-size:22px;font-weight:800;background:#f59e0b;color:#111}
 .pd-held{background:#2a1e0d;border:1px solid #92400e;border-radius:12px;padding:12px 16px;font-size:19px;font-weight:700}
 .pd-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
-.pd-b>div{background:#162033;border:2px solid #475569;border-radius:16px;padding:12px 18px;display:grid;gap:8px}.pd-b>div.d{background:#0c2a22;border-color:#15803d}
 .pd-b b{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:26px;font-weight:800}.pd-b b span{font-size:30px;font-weight:900;color:#fbbf24;white-space:nowrap}.pd-b .d b span{color:#4ade80}
 .pd-b small{font-size:18px;font-weight:600;color:#cbd5e1}
 .pd-bar{height:12px;flex:none;border-radius:99px;background:#334155;overflow:hidden}.pd-bar i{display:block;height:100%;background:#22c55e}
 #pd button.pd-held{background:#2a1e0d;border:1px solid #92400e;border-radius:12px;padding:12px 16px;font-size:19px;font-weight:700;display:flex;align-items:center;gap:14px;width:100%;text-align:right;font-family:inherit;color:inherit;cursor:pointer}button.pd-held>span{flex:1;min-width:0}button.pd-held>i{font-style:normal;flex:none;background:#92400e;border-radius:9px;padding:8px 18px;font-size:17px}
 #pd button.pd-held:hover,#pd button.pd-held:focus-visible{border-color:#fcd34d;background:#3a2a12}
 .pd-held small{display:block;color:#fcd34d;font-size:16px;font-weight:600}
+#pd .pd-b>button{font-family:inherit;color:inherit;text-align:right;cursor:pointer;background:#162033;border:2px solid #475569;border-radius:16px;padding:12px 18px;display:grid;gap:8px}#pd .pd-b>button.d{background:#0c2a22;border-color:#15803d}
+#pd .pd-b>button:hover,#pd .pd-b>button:focus-visible{border-color:#93c5fd}
+#pd button.pd-code{font-family:inherit;font-size:20px;font-weight:700;color:#cbd5e1;background:#1e293b;border:1px solid #475569;border-radius:10px;padding:6px 14px;cursor:pointer}#pd button.pd-code.o{color:#fbbf24;font-size:18px}#pd button.pd-code:hover,#pd button.pd-code:focus-visible{border-color:#93c5fd}
+#pd button.pd-back{font-family:inherit;font-size:20px;font-weight:800;background:#1d4ed8;color:#fff;border:0;border-radius:10px;padding:9px 22px;cursor:pointer}
+.pd-g{background:#111c31;border:1px solid #334155;border-radius:14px;padding:14px 18px;display:grid;gap:10px}.pd-g h4{margin:0;font-size:24px;font-weight:800;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}.pd-g h4 small{font-size:18px;font-weight:700;color:#cbd5e1}.pd-g h4 em{font-style:normal;color:#fbbf24}.pd-g h4 em.k{color:#4ade80}
+.pd-g h5{margin:4px 0 0;font-size:18px;font-weight:700;color:#cbd5e1}.pd-n{display:flex;flex-wrap:wrap;gap:8px}.pd-n>span{background:#2a1e0d;border:1px solid #b45309;border-radius:10px;padding:6px 14px;font-size:21px;font-weight:800;max-width:100%}.pd-n>span.k{background:#0c2a22;border-color:#15803d}.pd-n small{display:block;font-size:15px;font-weight:600;color:#fcd34d}.pd-n .k small{color:#bbf7d0}
 </style>
 <div id="pd">
   <div id="pd-top"><div class="t"><span id="pd-who"></span> <span id="pd-loc"></span></div>
+    <div id="pd-go"><input id="pd-no" inputmode="numeric" autocomplete="off" maxlength="60" placeholder="اكتب رقم الطلب" aria-label="رقم الطلب"><button onclick="PrepDesk.go()">افتح</button></div>
     <button onclick="PrepDesk.test()">🔊 جرّب الصوت</button><button id="pd-voice" onclick="PrepDesk.voice()"></button><button id="pd-awb" onclick="PrepDesk.awb()"></button>
     <button onclick="PrepDesk.full()">⛶ ملء الشاشة</button><button onclick="PrepDesk.card()">🖨️ كارت الأكواد</button><button onclick="PrepDesk.close()">القايمة</button></div>
   <div id="pd-net"></div><div id="pd-awbx"></div><div id="pd-foc">⚠️ السكانر مش واصل للشاشة — دوس هنا مرة واحدة</div>
@@ -19930,7 +19939,7 @@ window.maiSend = async function(){
   <div id="pd-head"><div class="no"></div><div class="bar"><i></i></div><div class="n"></div></div>
   <div id="pd-list"></div>
 </div>
-<script src="./prep-core.js?v=2"></script>
+<script src="./prep-core.js?v=3"></script>
 <script>
 const PrepDesk = (() => {
   const E = id => document.getElementById(id), LS = 'stars_prep_open', H = s => escapeHtml(String(s ?? ''));
@@ -20028,11 +20037,31 @@ const PrepDesk = (() => {
   function batchHtml(b){
     if(!b) return '';
     const bar = (d, t) => `<div class="pd-bar"><i style="width:${t ? 100 * d / t : 0}%"></i></div>`;
-    return `<div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><span style="font-size:clamp(28px,3.2vw,44px);font-weight:900">${b.left ? `فاضل ${b.left} من ${b.total}` : `الدفعة خلصت كلها (${b.total})`}</span><bdi dir="ltr" style="font-size:20px;font-weight:700;color:#cbd5e1">${H(b.code)}</bdi>${(b.others || []).map(o => `<span style="font-size:18px;font-weight:700;color:#fbbf24">وفاضل ${o.left} في <bdi dir="ltr">${H(o.code)}</bdi></span>`).join('')}</div>${bar(b.done, b.total)}
-      <div class="pd-b">${b.couriers.map(g => `<div class="${g.left ? '' : 'd'}"><b><bdi>${H(g.name)}</bdi><span>${g.left ? 'فاضل ' + g.left : 'خلص'}</span></b>${bar(g.done, g.total)}<small>${g.nos.length ? `<bdi dir="ltr">${g.nos.map(H).join(' · ')}</bdi>` : `خلص ${g.done} من ${g.total}`}</small></div>`).join('')}</div>`;
+    return `<div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><span style="font-size:clamp(28px,3.2vw,44px);font-weight:900">${b.left ? `فاضل ${b.left} من ${b.total}` : `الدفعة خلصت كلها (${b.total})`}</span><button class="pd-code" data-c="${H(b.code)}" onclick="PrepDesk.sum(this.dataset.c)"><bdi dir="ltr">${H(b.code)}</bdi></button>${(b.others || []).map(o => `<button class="pd-code o" data-c="${H(o.code)}" onclick="PrepDesk.sum(this.dataset.c)">وفاضل ${o.left} في <bdi dir="ltr">${H(o.code)}</bdi></button>`).join('')}</div>${bar(b.done, b.total)}
+      <div class="pd-b">${b.couriers.map(g => `<button class="${g.left ? '' : 'd'}" data-c="${H(b.code)}" data-g="${H(g.name)}" onclick="PrepDesk.sum(this.dataset.c, this.dataset.g)"><b><bdi>${H(g.name)}</bdi><span>${g.left ? 'فاضل ' + g.left : 'خلص'}</span></b>${bar(g.done, g.total)}<small>${g.nos.length ? `<bdi dir="ltr">${g.nos.map(H).join(' · ')}</bdi>` : `خلص ${g.done} من ${g.total}`}</small></button>`).join('')}</div>`;
+  }
+  // 👆 v976: ملخص الدفعة أو المندوب. عرض بس، وأول ما فاتورة تتسكان بيتقفل لوحده
+  let sum = null;
+  const clock = t => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone:'Africa/Cairo', hour:'numeric', minute:'2-digit' }).format(new Date(t));
+  // اللي اتعمل على اللاب ولسه ماترفعش بيبان هنا على طول
+  const nowOf = o => { const S = L.get(o.id); if(!S || !(S.done || waiting(o.id))) return o; if(S.done) return { ...o, st:'done', by:S.done.by || o.by, at:S.done.at };
+    if(S.hold) return { ...o, st:S.hold.kind === 'missing' ? 'missing' : 'later', by:S.hold.by, missing:S.hold.missing }; const v = PrepCore.view(S, S.items, S.cnt); return S.prog ? { ...o, st:'active', by:o.by || whoAmI().name, n:v.done, need:v.need } : o; };
+  function sumHtml(){
+    const b = (info.batch?.all || []).find(x => x.code === sum.code), back = '<button class="pd-back" onclick="PrepDesk.sum()">رجوع</button>';
+    if(!b) return `<div style="display:flex;gap:18px;align-items:center">${back}<span style="font-size:22px;font-weight:700">${info.batch?.all ? 'الدفعة دي خلصت أو مابقتش معروضة' : 'التفاصيل لسه مانزلتش. جرّب تاني بعد دقيقة'}</span></div>`;
+    const why = o => o.st === 'active' ? `بيتحضّر، ${o.n} من ${o.need} قطعة · ${H(o.by || '')}` : o.st === 'missing' || o.st === 'later' ? `${o.st === 'missing' ? 'ناقص صنف' : 'مركون'}${(o.missing || []).length ? ': ' + o.missing.map(x => `<bdi dir="ltr">${H(x.n)}× ${H(x.name)}</bdi>`).join('، ') : '، كل القطع اتسكانت وفاضل القفل'}` : o.st === 'unprinted' ? 'فاتورته لسه مااتطبعتش' : '';
+    const gs = b.couriers.map(g => ({ name:g.name, orders:g.orders.map(nowOf) })), show = sum.name ? gs.filter(g => g.name === sum.name) : gs, all = show.flatMap(g => g.orders), left = all.filter(o => o.st !== 'done').length;
+    const card = g => { const a = g.orders.filter(o => o.st !== 'done'), k = g.orders.filter(o => o.st === 'done');
+      return `<div class="pd-g">${sum.name ? '' : `<h4><bdi>${H(g.name)}</bdi><em class="${a.length ? '' : 'k'}">${a.length ? 'فاضل ' + a.length : 'خلص'}</em><small>خلص ${k.length} من ${g.orders.length}</small></h4>`}
+        ${a.length ? `<h5>لسه (${a.length})</h5><div class="pd-n">${a.map(o => { const w = why(o); return `<span>${o.fast ? '⚡ ' : ''}<bdi>${H(o.no)}</bdi>${w ? `<small>${w}</small>` : ''}</span>`; }).join('')}</div>` : ''}
+        ${k.length ? `<h5>خلص (${k.length})</h5><div class="pd-n">${k.map(o => `<span class="k"><bdi>${H(o.no)}</bdi>${sum.name ? `<small>${[o.by && H(o.by), o.at && clock(o.at)].filter(Boolean).join(' · ') || 'خرج من غير سكانر'}</small>` : ''}</span>`).join('')}</div>` : ''}</div>`; };
+    const OUT = { cancelled:'ملغي', merged:'اتدمج', branch:'بيتجهّز في الفرع', back:'رجع من التوزيع' };
+    return `<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">${back}<span style="font-size:clamp(26px,3vw,40px);font-weight:900"><bdi>${H(sum.name || 'الدفعة كلها')}</bdi>: ${left ? `فاضل ${left} من ${all.length}` : `خلص كله (${all.length})`}</span><bdi dir="ltr" style="font-size:20px;font-weight:700;color:#cbd5e1">${H(b.code)}</bdi></div>
+      <div class="pd-bar"><i style="width:${all.length ? 100 * (all.length - left) / all.length : 0}%"></i></div>${show.map(card).join('')}${!sum.name && b.out.length ? `<div class="pd-g"><h5>خرجوا من الدفعة (${b.out.length})</h5><div style="font-size:18px;font-weight:600">${b.out.map(o => `<bdi>${H(o.no)}</bdi> ${OUT[o.out] || ''}`).join(' · ')}</div></div>` : ''}`;
   }
   function draw(hit, bad){
     const hd = E('pd-head'), box = E('pd-list'); hd.style.display = order ? 'flex' : 'none';
+    if(!order && sum){ const y = box.scrollTop; box.innerHTML = alertHtml() + sumHtml(); box.scrollTop = y; return; }
     if(!order){
       const own = [...L.values()].filter(S => S.done && today(S.done.at) && S.awb && !S.awb.printed && !S.block).map(S => S.awb.no), wait = [...new Set([...own, ...(info.noAwb || []).filter(n => !L.get('SH-' + n)?.awb?.printed)])].filter(n => ![...sent].some(k => k.split(':')[0].endsWith('-' + n)));   // اللي اتبعت للطابعة دلوقتي مايتعدّش
       box.innerHTML = alertHtml() + batchHtml(info.batch) + (auto && wait.length ? `<div class="pd-held">اتقفلوا النهارده وبوليصتهم لسه ماطلعتش (${wait.length}): <bdi dir="ltr">${wait.map(H).join(' · ')}</bdi><small>اسكان الفاتورة تاني تطلع بوليصتها</small></div>` : '') + (info.held.length ? `<div style="font-size:20px;font-weight:800">طلبات مركونة (${info.held.length})</div>` + info.held.map(h =>
@@ -20043,11 +20072,11 @@ const PrepDesk = (() => {
     hd.querySelector('i').style.width = (order.need ? 100 * order.done / order.need : 0) + '%';
     const rows = [...order.items].sort((a, b) => (a.done >= a.need) - (b.done >= b.need));   // اللي لسه فوق
     box.innerHTML = alertHtml() + rows.map(i => `<div class="pd-i ${i.done >= i.need ? 'd' : ''} ${i.key === hit ? (bad ? 'hitbad' : 'hit') : ''}">${i.img ? `<img src="${H(thumb(i.img))}" alt="" onerror="this.style.visibility='hidden'">` : '<div class="ph">📦</div>'}
-      <div class="nm">${H(i.name)}${i.exp ? `<div><span class="ex">راجع التاريخ: <bdi dir="ltr">${H(i.exp)}</bdi></span></div>` : ''}${i.coded ? '' : '<small>مالوش باركود: اتأكد من الاسم، واسكان كوده من ورقة الأصناف أو «قطعة من غير باركود» من الكارت</small>'}</div><div class="q">${i.done >= i.need ? '✓ ' : ''}${i.done}/${i.need}</div></div>`).join('');
+      <div class="nm">${H(i.name)}${i.bar ? `<code>${H(i.bar)}</code>` : ''}${i.exp ? `<div><span class="ex">راجع التاريخ: <bdi dir="ltr">${H(i.exp)}</bdi></span></div>` : ''}${i.coded ? '' : '<small>مالوش باركود: اتأكد من الاسم، واسكان كوده من ورقة الأصناف أو «قطعة من غير باركود» من الكارت</small>'}</div><div class="q">${i.done >= i.need ? '✓ ' : ''}${i.done}/${i.need}</div></div>`).join('');
     const h = box.querySelector('.hit,.hitbad'); if(h) h.scrollIntoView({ block:'nearest' });
   }
   const idle = () => { msg('', 'اسكان الفاتورة', `الكود اللي فوق · اتحضّر النهارده ${Math.max(info.done || 0, [...L.values()].filter(S => S.done && today(S.done.at)).length)}`); draw(); };
-  function setOrder(o){ order = o; if(o) localStorage.setItem(LS, o.id); else localStorage.removeItem(LS); }
+  function setOrder(o){ order = o; if(o) sum = null; if(o) localStorage.setItem(LS, o.id); else localStorage.removeItem(LS); }
 
   // ── 📶 v973: الشغل كله من نسخة على اللاب ──
   //   الطلبات وبوالصها بتنزل في الخلفية، والسكان بيترد عليه من هنا في لحظتها بنفس قواعد السيرفر (prep-core.js)،
@@ -20231,7 +20260,7 @@ const PrepDesk = (() => {
     const C = PrepCore, o = L.get(C.candidates(code).find(x => L.has(x))), no = order.no;
     if(o?.done && !o.block) return { ...r, msg:`طلب ${C.shortId(o.id)} متحضّر خلاص`, sub:[C.doneBy(o.done), `المفتوح دلوقتي ${no}`].filter(Boolean).join(' — '), say:`الطلب ده متحضّر خلاص. المفتوح دلوقتي طلب ${no}` };
     if(o || /^(SH|MN)-?\d+$/i.test(code)) return { ...r, msg:`اقفل فاتورة ${no} الأول`, sub:`سكانت فاتورة ${C.shortId(o?.id || code.toUpperCase())} ولسه ${no} مفتوحة`, say:`اقفل طلب ${no} الأول` };
-    const c = C.norm(code); for(const x of L.values()){ const i = x.items.find(i => i.codes.includes(c)); if(i) return { ...r, sub:i.name }; }
+    for(const x of L.values()){ const i = C.hits(x.items, code)[0]; if(i) return { ...r, sub:i.name }; }
     const n = ++looks; if(!offline) api('/api/preparation/desk/title?code=' + encodeURIComponent(code), { timeout:5000, quiet:true }).then(d => { if(d.t && n === looks && E('pd-msg').className === 'bad' && E('pd-msg').children[1].textContent === code) E('pd-msg').children[1].textContent = d.t; }).catch(() => {});
     return r;
   }
@@ -20267,6 +20296,7 @@ const PrepDesk = (() => {
   }
   const tryNet = () => { retry = 1500; syncPack(); };
   function show(r){
+    if(typed && r.msg === 'الكود ده مش فاتورة') r = { ...r, msg:'مفيش طلب بالرقم ده', sub:'راجع الرقم اللي على الفاتورة', say:'مفيش طلب بالرقم ده' }; typed = false;
     if(r.closed || r.again) lastId = r.closed || r.again; r = awbOn(r);
     if(r.ev === 'again'){ if(r.closed){ setOrder(null); refresh(); } return; }          // نفس الكود اتقرا مرتين
     if(r.ev === 'open' && !r.dates && r.order && r.order.done >= r.order.need) r = { ...r, sub:'كل القطع اتسكانت. اسكان كود القفل', say:'كل القطع اتسكانت. اقفل الفاتورة' };
@@ -20289,12 +20319,26 @@ const PrepDesk = (() => {
 
   // ── السكانر = كيبورد. بنقرا مكان الزرار مش الحرف، فاللاب لو على العربي الكود يفضل مظبوط ──
   let buf = '', last = 0, gaps = [], flushT = null;
+  // ⌨️ v976: خانة رقم الطلب. السكان والمؤشر واقف فيها بيفضل سكان عادي: السكانر أسرع بكتير من الإيد
+  const NO = () => document.activeElement === E('pd-no') ? E('pd-no') : null;
+  const burst = () => { let n = 1; for(let i = gaps.length - 1; i >= 0 && gaps[i] < 60; i--) n++; return n >= 6 ? buf.slice(-n).trim() : ''; };
+  let typed = false;
+  function go(raw){
+    const x = E('pd-no'), v = x.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\s#]/g, ''); x.value = ''; x.blur(); buf = ''; gaps = [];
+    if(/^\d{4,7}$/.test(v)){ if(order && order.no === v) return; typed = true; return push(order ? 'SH-' + v : v); }
+    const c = String(raw || v).trim(); if(c.length >= 3) push(c); else if(c) msg('bad', 'اكتب رقم الطلب كامل', 'الرقم اللي على الفاتورة');
+  }
+  //   العلامات كمان بمكان الزرار، زي ما السكانر بيبعتها على كيبورد إنجليزي. الأرقام مع Shift بتفضل أرقام
+  const SYM = { Equal:'=+', Minus:'-_', Period:'.>', Comma:',<', Slash:'/?', Semicolon:';:', Quote:"'\"", BracketLeft:'[{', BracketRight:']}', Backslash:'\\|', Backquote:'`~', Space:'  ', NumpadAdd:'++', NumpadSubtract:'--', NumpadDecimal:'..', NumpadDivide:'//', NumpadMultiply:'**' };
   const chr = e => { const c = e.code || ''; let m; if((m = /^Key([A-Z])$/.exec(c))) return m[1]; if((m = /^(?:Digit|Numpad)(\d)$/.exec(c))) return m[1];
-    if(c === 'Minus' || c === 'NumpadSubtract') return '-'; if(!c && e.key && e.key.length === 1) return e.key.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toUpperCase(); return ''; };
-  const flush = () => { clearTimeout(flushT); const c = buf; buf = ''; gaps = []; if(c.length >= 3) push(c); };
+    if(SYM[c]) return SYM[c][e.shiftKey ? 1 : 0]; if(!c && e.key && e.key.length === 1) return e.key.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toUpperCase(); return ''; };
+  const flush = () => { clearTimeout(flushT); const x = NO(); if(x){ const b = burst(); if(!b) return go(buf); buf = b; x.value = ''; x.blur(); } const c = buf.trim(); buf = ''; gaps = []; if(c.length >= 3) push(c); };
   function key(e){
     if(!on || e.ctrlKey || e.metaKey || /^F\d+$/.test(e.key)) return;
-    e.preventDefault(); e.stopPropagation();
+    if(e.key === 'Escape' && sum && !order){ sum = null; draw(); return; }
+    const box = NO(); if(box && e.key === 'Escape'){ box.value = ''; box.blur(); return; }
+    e.stopPropagation(); if(!box || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Tab') e.preventDefault();
+    if(box && (e.key === 'Backspace' || e.key === 'Delete')){ buf = ''; gaps = []; return; }
     if(e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Tab') return flush();
     const c = chr(e); if(!c) return;
     const now = performance.now(); if(buf && now - last > 3000){ buf = ''; gaps = []; } if(buf) gaps.push(now - last); last = now; buf += c;
@@ -20312,6 +20356,8 @@ const PrepDesk = (() => {
     open(){ on = true; E('pd').style.display = 'flex'; E('pd-who').textContent = '📦 التحضير · ' + (USER?.name || USER?.username || ''); voiceBtn(); awbBtn(); if(order) msg('', 'طلب ' + order.no, `فاضل ${order.need - order.done} من ${order.need} قطعة`); else idle(); if(document.activeElement) document.activeElement.blur(); wake(); return startLocal().then(() => refresh()); },
     // 👆 v975: الدوسة على طلب مركون = سكان فاتورته
     pick(id){ document.activeElement?.blur(); if(!order && !busy) push(id); },
+    go(){ go(''); },
+    sum(code, name){ document.activeElement?.blur(); if(order) return; sum = code ? { code, name:name || null } : null; draw(); E('pd-list').scrollTop = 0; },
     // 📋 v970: «ابدأ» من القايمة = كأن الفاتورة اتسكانت
     async start(id){ await this.open(); if(order?.id !== id) push(id); },
     close(){ on = false; E('pd').style.display = 'none'; try{ lock?.release(); }catch(_){} lock = null; window.speechSynthesis?.cancel(); loadPrepOrders(); },

@@ -1,7 +1,7 @@
 // 📶 v1633: قواعد شاشة التحضير لوحدها، من غير داتابيز ولا نت: نفس الملف شغال على السيرفر وعلى اللاب (stars/prep-core.js)
 //   أي تعديل هنا لازم يتنسخ زي ما هو لستارز ومعاه رقم V جديد. لو الرقمين مختلفين اللاب بيرجع يسأل السيرفر في كل سكان
 (function(root, make){ if(typeof module === 'object' && module.exports) module.exports = make(); else root.PrepCore = make(); })(typeof self !== 'undefined' ? self : this, function(){
-const V = 2;
+const V = 3;
 const CARD = [
   { code:'OP-UNDO',    t:'الغي آخر سكان',        n:'لو سكانت قطعة ورجّعتها الرف' },
   { code:'OP-NOCODE',  t:'قطعة من غير باركود',   n:'للأصناف اللي في قايمة «من غير باركود» بس' },
@@ -34,6 +34,10 @@ function sha(s){
 const split = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
 // UPC من 12 رقم بيطلع من سكانرات تانية EAN من 13 بصفر في الأول
 const norm = c => { c = String(c || '').trim().toUpperCase(); return /^\d+$/.test(c) ? c.replace(/^0+(?=\d)/, '') : c; };
+// ➕ v1666: كود متسجل بعلامة زيادة («+8716767111998») والعلبة عليها الرقم بس، أو السكانر مابيبعتش العلامة: بنقارن الحروف والأرقام بس.
+//   بعد المطابقة الكاملة، وجوّه أصناف الطلب المفتوح بس
+const loose = c => { const x = norm(String(c || '').replace(/[^\p{L}\p{N}]+/gu, '')); return x.length >= 5 ? x : ''; };
+const hits = (items, code) => { const c = norm(code), a = items.filter(i => i.codes.includes(c)); if(a.length) return a; const l = loose(code); return l ? items.filter(i => i.codes.some(k => loose(k) === l)) : []; };
 const shortId = id => String(id).replace(/^[A-Z]+-/i, '');
 // \u2066…\u2069 بيعزلوا الاسم الإنجليزي عشان «1×» ماتهربش لآخر السطر وسط العربي
 const list = xs => xs.map(x => `\u2066${x.n}× ${x.name}\u2069`).join('، ');
@@ -47,7 +51,7 @@ const doneBy = d => [d.by && 'حضّره ' + d.by, when(d.at)].filter(Boolean).j
 
 const view = (o, items, cnt) => ({ id:o.id, no:shortId(o.id), customer:o.customer || '', need:items.reduce((s, i) => s + i.need, 0),
     done:items.reduce((s, i) => s + Math.min(i.need, cnt[i.key] || 0), 0),
-    items:items.map(i => ({ key:i.key, name:i.name, need:i.need, done:Math.min(i.need, cnt[i.key] || 0), img:i.img, coded:i.coded, exp:i.exp })) });
+    items:items.map(i => ({ key:i.key, name:i.name, need:i.need, done:Math.min(i.need, cnt[i.key] || 0), img:i.img, coded:i.coded, exp:i.exp, bar:i.bar || '' })) });
 const left = (items, cnt) => items.map(i => ({ name:i.name, n:i.need - (cnt[i.key] || 0) })).filter(x => x.n > 0);
 
 
@@ -171,12 +175,12 @@ function step(S, { code, who, at, mgr }){
     }
     if(up === String(S.id).toUpperCase()) return close();
 
-    const c = norm(code), mine = items.filter(i => i.codes.includes(c)), free = mine.find(i => (cnt[i.key] || 0) < i.need);
+    const mine = hits(items, code), free = mine.find(i => (cnt[i.key] || 0) < i.need);
     if(free) return count(free);
     if(mine.length) return { ev:'bad', over:true, hit:mine[0].key, order:st(), msg:'قطعة زيادة', sub:`${mine[0].name} — المطلوب ${mine[0].need} بس، واتسكانوا`, say:'زيادة. رجّعها' };
     return { ev:'bad', look:true, order:st(), msg:'غلط — مش في الطلب', sub:code, say:'غلط. مش في الطلب' };
     };
     return { r:go(), act };
 }
-return { V, CARD, CLOSE_PRE, DATES_PRE, MGR_PRE, sha, expiryOf, split, norm, shortId, list, when, doneBy, candidates, view, left, open, step };
+return { V, CARD, CLOSE_PRE, DATES_PRE, MGR_PRE, sha, expiryOf, split, norm, hits, shortId, list, when, doneBy, candidates, view, left, open, step };
 });
