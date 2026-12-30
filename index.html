@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
+  Stars v975 — 👆 الطلبات المركونة في شاشة التحضير بتتفتح بالدوسة، واللي كل قطعه اتسكانت مكتوب عليه إنه فاضله القفل (2026-12-30)
   Stars v974 — 👔 كود المدير في شاشة التحضير: بيقفل الطلب كله من غير سكان كل قطعة، وشغال من غير نت (2026-12-29)
   Stars v973 — 📶 شاشة التحضير بتشتغل من اللاب نفسه: النت الواقف أو البطيء مابيوقفش السكان ولا القفل ولا البوليصة (2026-12-29)
   Stars v972 — 🏷️ بوليصة بوسطة بتطلع لوحدها مع قفل الفاتورة في شاشة التحضير (2026-12-29)
@@ -2726,7 +2727,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v974';
+const STARS_BUILD = 'v975';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -19916,6 +19917,8 @@ window.maiSend = async function(){
 .pd-b b{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:26px;font-weight:800}.pd-b b span{font-size:30px;font-weight:900;color:#fbbf24;white-space:nowrap}.pd-b .d b span{color:#4ade80}
 .pd-b small{font-size:18px;font-weight:600;color:#cbd5e1}
 .pd-bar{height:12px;flex:none;border-radius:99px;background:#334155;overflow:hidden}.pd-bar i{display:block;height:100%;background:#22c55e}
+#pd button.pd-held{background:#2a1e0d;border:1px solid #92400e;border-radius:12px;padding:12px 16px;font-size:19px;font-weight:700;display:flex;align-items:center;gap:14px;width:100%;text-align:right;font-family:inherit;color:inherit;cursor:pointer}button.pd-held>span{flex:1;min-width:0}button.pd-held>i{font-style:normal;flex:none;background:#92400e;border-radius:9px;padding:8px 18px;font-size:17px}
+#pd button.pd-held:hover,#pd button.pd-held:focus-visible{border-color:#fcd34d;background:#3a2a12}
 .pd-held small{display:block;color:#fcd34d;font-size:16px;font-weight:600}
 </style>
 <div id="pd">
@@ -20033,7 +20036,7 @@ const PrepDesk = (() => {
     if(!order){
       const own = [...L.values()].filter(S => S.done && today(S.done.at) && S.awb && !S.awb.printed && !S.block).map(S => S.awb.no), wait = [...new Set([...own, ...(info.noAwb || []).filter(n => !L.get('SH-' + n)?.awb?.printed)])].filter(n => ![...sent].some(k => k.split(':')[0].endsWith('-' + n)));   // اللي اتبعت للطابعة دلوقتي مايتعدّش
       box.innerHTML = alertHtml() + batchHtml(info.batch) + (auto && wait.length ? `<div class="pd-held">اتقفلوا النهارده وبوليصتهم لسه ماطلعتش (${wait.length}): <bdi dir="ltr">${wait.map(H).join(' · ')}</bdi><small>اسكان الفاتورة تاني تطلع بوليصتها</small></div>` : '') + (info.held.length ? `<div style="font-size:20px;font-weight:800">طلبات مركونة (${info.held.length})</div>` + info.held.map(h =>
-        `<div class="pd-held">${H(h.no)} · ${h.kind === 'missing' ? 'صنف ناقص' : 'متساب لبعدين'} · ${H(h.by)}${(h.missing || []).length ? `<small>${h.missing.map(x => `<bdi dir="ltr">${H(x.n)}× ${H(x.name)}</bdi>`).join('، ')}</small>` : ''}</div>`).join('') : '');
+        `<button class="pd-held" data-id="${H(h.id)}" onclick="PrepDesk.pick(this.dataset.id)"><span>${H(h.no)} · ${h.kind === 'missing' ? 'صنف ناقص' : 'متساب لبعدين'} · ${H(h.by)}${(h.missing || []).length ? `<small>${h.missing.map(x => `<bdi dir="ltr">${H(x.n)}× ${H(x.name)}</bdi>`).join('، ')}</small>` : `<small>كل القطع اتسكانت، فاضل ${datesDue(h.id) ? 'مراجعة التواريخ و' : ''}قفل الفاتورة</small>`}</span><i>كمّل</i></button>`).join('') : '');
       return;
     }
     hd.querySelector('.no').textContent = '#' + order.no; hd.querySelector('.n').textContent = `${order.done} من ${order.need}`;
@@ -20266,11 +20269,13 @@ const PrepDesk = (() => {
   function show(r){
     if(r.closed || r.again) lastId = r.closed || r.again; r = awbOn(r);
     if(r.ev === 'again'){ if(r.closed){ setOrder(null); refresh(); } return; }          // نفس الكود اتقرا مرتين
+    if(r.ev === 'open' && !r.dates && r.order && r.order.done >= r.order.need) r = { ...r, sub:'كل القطع اتسكانت. اسكان كود القفل', say:'كل القطع اتسكانت. اقفل الفاتورة' };
     if(r.closed || r.ev === 'gone') setOrder(null); else if(r.order) setOrder(r.order);
     msg({ ok:'ok', closed:'ok', open:'', undo:'', full:/راجع/.test(r.msg) ? 'dates' : 'full', held:'held', dates:'dates', dates_ok:'ok', awb:'ok' }[r.dates || r.warn ? 'dates' : r.ev] ?? 'bad', r.msg, r.sub); draw(r.hit, r.ev === 'bad');
     tone(r.dates || r.warn ? 'dates' : { gone:'bad', awb:'dates_ok' }[r.ev] || r.ev); say(r.say);
     if(!order){ heldNow(); draw(); if(!mine().length) refresh(true); } netBar();
   }
+  const datesDue = id => { const S = L.get(id); return !!S && S.items.some(i => i.exp) && !S.pd?.at; };
   // المركون من نسخة اللاب، فبيبان على طول حتى من غير نت
   function heldNow(){ if(!coreOk || !L.size) return; const ids = new Set(L.keys()); info.held = [...[...L.values()].filter(S => S.hold && S.prog && !S.done && !S.block).map(S => ({ id:S.id, no:PrepCore.shortId(S.id), ...S.hold })), ...(info.held || []).filter(h => !ids.has(h.id))]; }
   async function refresh(keepMsg){
@@ -20305,6 +20310,8 @@ const PrepDesk = (() => {
 
   return {
     open(){ on = true; E('pd').style.display = 'flex'; E('pd-who').textContent = '📦 التحضير · ' + (USER?.name || USER?.username || ''); voiceBtn(); awbBtn(); if(order) msg('', 'طلب ' + order.no, `فاضل ${order.need - order.done} من ${order.need} قطعة`); else idle(); if(document.activeElement) document.activeElement.blur(); wake(); return startLocal().then(() => refresh()); },
+    // 👆 v975: الدوسة على طلب مركون = سكان فاتورته
+    pick(id){ document.activeElement?.blur(); if(!order && !busy) push(id); },
     // 📋 v970: «ابدأ» من القايمة = كأن الفاتورة اتسكانت
     async start(id){ await this.open(); if(order?.id !== id) push(id); },
     close(){ on = false; E('pd').style.display = 'none'; try{ lock?.release(); }catch(_){} lock = null; window.speechSynthesis?.cancel(); loadPrepOrders(); },
