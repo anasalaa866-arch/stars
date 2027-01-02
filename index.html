@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
+  Stars v979 — 👁️ الدوسة على رقم طلب في ملخص الطبعة بتفتح محتوياته للعرض (2027-01-02)
   Stars v978 — 📋 كل الطبعات المفتوحة على شاشة التحضير، الأقدم فوق (2027-01-02)
   Stars v977 — 🎨 ألوان هوية كافي لاكس الجديدة: عنابي ورملي وبيج في الوضع الفاتح والليلي. ألوان الحالات وطرق الدفع ووضع طلبات زي ما هي، والكلام في الوضع الليلي بقى مقروء (2026-12-31)
   Stars v976 — ➕ السكانر في شاشة التحضير بيقرا العلامات اللي في الباركود (+ . _ / ومسافة)، ورقم الدفعة وكارت المندوب بيفتحوا ملخص طلباتهم، والباركود تحت اسم الصنف، وخانة تفتح الطلب برقمه (2026-12-30)
@@ -2745,7 +2746,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v978';
+const STARS_BUILD = 'v979';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -19943,15 +19944,17 @@ window.maiSend = async function(){
 #pd .pd-b>button:hover,#pd .pd-b>button:focus-visible{border-color:#93c5fd}
 #pd button.pd-code{font-family:inherit;font-size:20px;font-weight:700;color:#e6dacb;background:#353035;border:1px solid #6b5f63;border-radius:10px;padding:6px 14px;cursor:pointer}#pd button.pd-code.o{color:#fbbf24;font-size:18px}#pd button.pd-code:hover,#pd button.pd-code:focus-visible{border-color:#93c5fd}
 /* كل الطبعات لازم تبان من غير تمرير: اللي واقف بعيد بالسكانر مش هينزّل الشاشة */
-.pd-rs{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:9px}.pd-rs>.now,.pd-rs>.pd-b{grid-column:1/-1}
+.pd-rs{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:9px}.pd-k{display:grid;gap:6px;align-content:start}.pd-k.w{grid-column:1/-1}.pd-k:not(.w){background:#201c1f;border-radius:12px;padding-bottom:6px}#pd .pd-k:not(.w)>.pd-b{padding:0 6px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.pd-hd{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:24px;font-weight:900}.pd-l{display:grid;gap:9px}
+#pd button.pd-r.pd-a{width:100%;padding:8px 16px 12px;gap:4px 16px}#pd button.pd-r.ok{border-color:#15803d;background:#0c2a22}.pd-r.ok b{color:#4ade80}.pd-a>span{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}.pd-a>span>i{font-style:normal;font-size:16px;background:#3a3338;border-radius:8px;padding:1px 10px}.pd-a>span>i.k{background:#14532d}
 #pd button.pd-r{font-family:inherit;font-size:18px;font-weight:700;color:#fff;text-align:right;cursor:pointer;background:#2b262a;border:2px solid #6b5f63;border-radius:12px;padding:5px 12px 9px;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;position:relative;overflow:hidden}#pd button.pd-r.now{border-color:#22c55e;padding:7px 16px;gap:4px 16px;font-size:20px}#pd button.pd-r:hover,#pd button.pd-r:focus-visible{border-color:#93c5fd}
 .pd-r b{font-size:22px;font-weight:900;color:#fbbf24}.pd-r.now b{font-size:30px}.pd-r small{font-size:16px;color:#e6dacb}.pd-r em{font-style:normal;font-size:16px;background:#fbbf24;color:#1a1719;border-radius:99px;padding:0 12px}.pd-r em.k{background:#22c55e}
 .pd-r .pd-bar{position:absolute;inset:auto 0 0;height:5px;border-radius:0}.pd-r.now .pd-bar{position:static;flex:1 1 150px;height:12px;border-radius:99px}
-.pd-b.s{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px}#pd .pd-b.s>button{padding:5px 14px 9px;gap:5px;border-radius:12px}.pd-b.s b{font-size:21px}.pd-b.s b span{font-size:23px}.pd-b.s small{display:none}.pd-b.s .pd-bar{height:7px}
+.pd-b.s{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px}#pd .pd-b.s>button{padding:5px 14px 9px;gap:5px;border-radius:12px}.pd-b.s b{font-size:21px}.pd-b.s b span{font-size:23px}.pd-b.s small{font-size:16px}.pd-b.s .pd-bar{height:7px}
 .pd-old{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:18px;font-weight:700;color:#e6dacb}
 #pd button.pd-back{font-family:inherit;font-size:20px;font-weight:800;background:#1d4ed8;color:#fff;border:0;border-radius:10px;padding:9px 22px;cursor:pointer}
 .pd-g{background:#242124;border:1px solid #4a4146;border-radius:14px;padding:14px 18px;display:grid;gap:10px}.pd-g h4{margin:0;font-size:24px;font-weight:800;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}.pd-g h4 small{font-size:18px;font-weight:700;color:#e6dacb}.pd-g h4 em{font-style:normal;color:#fbbf24}.pd-g h4 em.k{color:#4ade80}
-.pd-g h5{margin:4px 0 0;font-size:18px;font-weight:700;color:#e6dacb}.pd-n{display:flex;flex-wrap:wrap;gap:8px}.pd-n>span{background:#2a1e0d;border:1px solid #b45309;border-radius:10px;padding:6px 14px;font-size:21px;font-weight:800;max-width:100%}.pd-n>span.k{background:#0c2a22;border-color:#15803d}.pd-n small{display:block;font-size:15px;font-weight:600;color:#fcd34d}.pd-n .k small{color:#bbf7d0}
+.pd-g h5{margin:4px 0 0;font-size:18px;font-weight:700;color:#e6dacb}.pd-n{display:flex;flex-wrap:wrap;gap:8px}.pd-n>button{font-family:inherit;color:inherit;text-align:right;cursor:pointer}#pd .pd-n>button:hover,#pd .pd-n>button:focus-visible{outline:2px solid #93c5fd}.pd-n>button{background:#2a1e0d;border:1px solid #b45309;border-radius:10px;padding:6px 14px;font-size:21px;font-weight:800;max-width:100%}.pd-n>button.k{background:#0c2a22;border-color:#15803d}.pd-n small{display:block;font-size:15px;font-weight:600;color:#fcd34d}.pd-n .k small{color:#bbf7d0}
 </style>
 <div id="pd">
   <div id="pd-top"><div class="t"><span id="pd-who"></span> <span id="pd-loc"></span></div>
@@ -20059,14 +20062,42 @@ const PrepDesk = (() => {
   function msg(cls, a, b){ const m = E('pd-msg'); m.className = cls; m.children[0].textContent = a || ''; m.children[1].textContent = b || ''; }
   // 📋 v978: كل الطبعات اللي لسه فيها باقي، سطر لكل واحدة والأقدم فوق. اللي شغالين فيها مناديبها مفتوحين تحتها
   function batchHtml(b){
-    if(!b) return '';
+    if(!b) return `<div class="pd-hd"><span></span>${ALL}</div>`;
     const bar = (d, t) => `<div class="pd-bar"><i style="width:${t ? 100 * d / t : 0}%"></i></div>`, code = c => `<bdi dir="ltr">${H(c)}</bdi>`;
-    if(!b.left) return `<div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><span style="font-size:clamp(28px,3.2vw,44px);font-weight:900">الدفعة خلصت كلها (${b.total})</span><button class="pd-code" data-c="${H(b.code)}" onclick="PrepDesk.sum(this.dataset.c)">${code(b.code)}</button></div>${bar(1, 1)}`;
-    const open = b.open || [{ ...b, now:true }, ...(b.others || [])], rows = open.filter(o => !o.old), old = open.filter(o => o.old);   // من غير open = السيرفر لسه القديم
-    const many = open.length > 1, tiles = `<div class="pd-b${many ? ' s' : ''}">${b.couriers.map(g => `<button class="${g.left ? '' : 'd'}" data-c="${H(b.code)}" data-g="${H(g.name)}" onclick="PrepDesk.sum(this.dataset.c, this.dataset.g)"><b><bdi>${H(g.name)}</bdi><span>${g.left ? 'فاضل ' + g.left : 'خلص'}</span></b>${bar(g.done, g.total)}<small>${g.nos.length ? `<bdi dir="ltr">${g.nos.map(H).join(' · ')}</bdi>` : `خلص ${g.done} من ${g.total}`}</small></button>`).join('')}</div>`;
-    return (many ? `<div style="font-size:24px;font-weight:900">الطبعات المفتوحة (${open.length}) · فاضل ${open.reduce((s, o) => s + o.left, 0)} طلب</div>` : '')
-      + '<div class="pd-rs">' + rows.map(o => `<button class="pd-r${o.now ? ' now' : ''}" data-c="${H(o.code)}" onclick="PrepDesk.sum(this.dataset.c)"><b>فاضل ${o.left}${o.total && (o.now || o.done) ? ' من ' + o.total : ''}</b>${code(o.code)}${o.at && (o.now || !o.fast) ? `<small>${o.now ? 'اتطبعت ' : ''}${clock(o.at)}</small>` : ''}${o.fast ? `<em>⚡ ${o.fast} مستعجل</em>` : ''}${o.now && many ? '<em class="k">شغالين فيها</em>' : ''}${o.total ? bar(o.done, o.total) : ''}</button>${o.now ? tiles : ''}`).join('') + '</div>'
-      + (old.length ? `<div class="pd-old">من قبل النهارده: ${old.map(o => `<button class="pd-code o" data-c="${H(o.code)}" onclick="PrepDesk.sum(this.dataset.c)">فاضل ${o.left} في ${code(o.code)}</button>`).join('')}</div>` : '');
+    if(!b.left) return `<div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><span style="font-size:clamp(28px,3.2vw,44px);font-weight:900">الدفعة خلصت كلها (${b.total})</span><button class="pd-code" data-c="${H(b.code)}" onclick="PrepDesk.sum(this.dataset.c)">${code(b.code)}</button>${ALL}</div>${bar(1, 1)}`;
+    // v979: كل طبعة مفتوحة تحتها مناديبها. العدّ من الطلبات نفسها عشان شغل اللاب اللي لسه ماترفعش يبان
+    const open = (b.open || [{ ...b, now:true }, ...(b.others || [])]).map(o => { const f = (b.all || []).find(x => x.code === o.code); if(!f) return { ...o, cs:o.code === b.code ? b.couriers : [] };   // من غير open = السيرفر لسه القديم
+      const cs = f.couriers.map(g => { const l = g.orders.map(nowOf).filter(x => x.st !== 'done'); return { name:g.name, total:g.orders.length, done:g.orders.length - l.length, left:l.length, fast:l.filter(x => x.fast).length, nos:l.length <= 4 ? l.map(x => x.no) : [] }; });
+      const sum = k => cs.reduce((s, g) => s + g[k], 0); return { ...o, cs, total:sum('total'), done:sum('done'), left:sum('left'), fast:sum('fast') }; });
+    const many = open.length > 1, old = open.filter(o => o.old), card = o => { const wide = !many || o.now || o.cs.length > 2;
+      return `<div class="pd-k${wide ? ' w' : ''}${o.now ? ' now' : ''}"><button class="pd-r${o.now ? ' now' : ''}" data-c="${H(o.code)}" onclick="PrepDesk.sum(this.dataset.c)"><b>${o.left ? `فاضل ${o.left}${o.total && (o.now || o.done) ? ' من ' + o.total : ''}` : 'خلصت'}</b>${code(o.code)}${o.at && (wide || !o.fast) ? `<small>${wide ? 'اتطبعت ' : ''}${o.old ? new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone:'Africa/Cairo', weekday:'long', day:'numeric', month:'numeric' }).format(new Date(o.at)) : clock(o.at)}</small>` : ''}${o.fast ? `<em>⚡ ${o.fast} مستعجل</em>` : ''}${o.now && many ? '<em class="k">شغالين فيها</em>' : ''}${o.total ? bar(o.done, o.total) : ''}</button>
+        <div class="pd-b${many ? ' s' : ''}">${o.cs.map(g => `<button class="${g.left ? '' : 'd'}" data-c="${H(o.code)}" data-g="${H(g.name)}" onclick="PrepDesk.sum(this.dataset.c, this.dataset.g)"><b><bdi>${H(g.name)}</bdi><span>${g.left ? 'فاضل ' + g.left : 'خلص'}</span></b>${bar(g.done, g.total)}${g.nos.length ? `<small><bdi dir="ltr">${g.nos.map(H).join(' · ')}</bdi></small>` : many ? '' : `<small>خلص ${g.done} من ${g.total}</small>`}</button>`).join('')}</div></div>`; };
+    return `<div class="pd-hd"><span>الطبعات المفتوحة (${open.length}) · فاضل ${open.reduce((s, o) => s + o.left, 0)} طلب</span>${ALL}</div><div class="pd-rs">${open.filter(o => !o.old).map(card).join('')}</div>`
+      + (old.length ? `<div class="pd-old">من قبل النهارده</div><div class="pd-rs">${old.map(card).join('')}</div>` : '');
+  }
+  // 📋 v979: كل الدفعات، اللي خلصت واللي لسه. الدوسة على دفعة بتفتح طلباتها، وعلى الطلب محتوياته
+  const ALL = '<button class="pd-code" onclick="PrepDesk.all()">📋 كل الدفعات</button>';
+  function listHtml(){
+    const day = t => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone:'Africa/Cairo', weekday:'long', day:'numeric', month:'numeric' }).format(new Date(t)); let last = '';
+    const row = b => { const d = day(b.at), h = d === last ? '' : `<div class="pd-old">${d === day(Date.now()) ? 'النهارده' : d}</div>`; last = d;
+      return `${h}<button class="pd-r pd-a${b.left ? '' : ' ok'}" data-c="${H(b.code)}" onclick="PrepDesk.sum(this.dataset.c)"><b>${b.left ? `فاضل ${b.left} من ${b.total}` : `خلصت (${b.total})`}</b><bdi dir="ltr">${H(b.code)}</bdi><small>اتطبعت ${clock(b.at)}${b.end ? ` · آخر طلب خلص ${day(b.end) === d ? '' : day(b.end) + ' '}${clock(b.end)}` : ''}</small><span>${b.couriers.map(g => `<i class="${g.done < g.total ? '' : 'k'}"><bdi>${H(g.name)}</bdi> ${g.done < g.total ? `${g.done} من ${g.total}` : `✓ ${g.total}`}</i>`).join('')}</span><div class="pd-bar"><i style="width:${100 * b.done / b.total}%"></i></div></button>`; };
+    return `<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><button class="pd-back" onclick="PrepDesk.sum()">رجوع</button><span style="font-size:clamp(26px,3vw,40px);font-weight:900">كل الدفعات</span></div>
+      ${sum.list ? `<div class="pd-l">${sum.list.map(row).join('') || '<div class="pd-old">مفيش دفعات اتطبعت لسه</div>'}</div>` : ''}${sum.err ? `<div style="font-size:22px;font-weight:700">${H(sum.err)}</div>` : sum.busy ? '<div style="font-size:22px;font-weight:700">بيحمّل…</div>' : sum.more ? '<button class="pd-code" style="align-self:center" onclick="PrepDesk.all(true)">هات الأقدم</button>' : ''}`;
+  }
+  const noNet = e => e.offline ? 'محتاجة نت. جرّب تاني لما النت يرجع' : 'ماوصلتش من السيرفر. ارجع وجرّب تاني';
+  async function allBatches(more){
+    document.activeElement?.blur(); if(order || (more && (!sum?.all || sum.busy))) return;
+    const me = more ? sum : (sum = { all:true }); me.busy = true; me.err = ''; draw(); if(!more) E('pd-list').scrollTop = 0;
+    try{ const d = await api('/api/preparation/desk/batches?skip=' + (more ? me.next : 0), { timeout:20000, quiet:true }), had = new Set((me.list || []).map(b => b.code)); me.list = [...(me.list || []), ...d.batches.filter(b => !had.has(b.code))]; me.more = d.more; me.next = d.next; }catch(e){ me.err = 'القايمة ' + noNet(e); }
+    me.busy = false; if(sum === me && !order) draw();
+  }
+  async function goSum(code, name){
+    document.activeElement?.blur(); if(order) return; const box = E('pd-list');
+    if(!code){ sum = sum?.l || null; draw(); box.scrollTop = sum?.y || 0; return; }
+    const l = sum?.all ? sum : null; if(l) l.y = box.scrollTop;
+    const me = sum = { code, name:name || null, l }; if(!(info.batch?.all || []).some(x => x.code === code)) me.wait = 'بيحمّل…'; draw(); box.scrollTop = 0; if(!me.wait) return;
+    try{ me.b = (await api('/api/preparation/desk/batches?code=' + encodeURIComponent(code), { timeout:15000, quiet:true })).batch; }catch(e){ me.wait = 'التفاصيل ' + noNet(e); }
+    if(sum === me && !order) draw();
   }
   // 👆 v976: ملخص الدفعة أو المندوب. عرض بس، وأول ما فاتورة تتسكان بيتقفل لوحده
   let sum = null;
@@ -20075,18 +20106,37 @@ const PrepDesk = (() => {
   const nowOf = o => { const S = L.get(o.id); if(!S || !(S.done || waiting(o.id))) return o; if(S.done) return { ...o, st:'done', by:S.done.by || o.by, at:S.done.at };
     if(S.hold) return { ...o, st:S.hold.kind === 'missing' ? 'missing' : 'later', by:S.hold.by, missing:S.hold.missing }; const v = PrepCore.view(S, S.items, S.cnt); return S.prog ? { ...o, st:'active', by:o.by || whoAmI().name, n:v.done, need:v.need } : o; };
   function sumHtml(){
-    const b = (info.batch?.all || []).find(x => x.code === sum.code), back = '<button class="pd-back" onclick="PrepDesk.sum()">رجوع</button>';
-    if(!b) return `<div style="display:flex;gap:18px;align-items:center">${back}<span style="font-size:22px;font-weight:700">${info.batch?.all ? 'الدفعة دي خلصت أو مابقتش معروضة' : 'التفاصيل لسه مانزلتش. جرّب تاني بعد دقيقة'}</span></div>`;
+    if(sum.all) return listHtml();
+    const b = (info.batch?.all || []).find(x => x.code === sum.code) || sum.b, back = '<button class="pd-back" onclick="PrepDesk.sum()">رجوع</button>';
+    if(!b) return `<div style="display:flex;gap:18px;align-items:center">${back}<span style="font-size:22px;font-weight:700">${H(sum.wait || 'الدفعة دي خلصت. هتلاقيها في «كل الدفعات»')}</span></div>`;
     const why = o => o.st === 'active' ? `بيتحضّر، ${o.n} من ${o.need} قطعة · ${H(o.by || '')}` : o.st === 'missing' || o.st === 'later' ? `${o.st === 'missing' ? 'ناقص صنف' : 'مركون'}${(o.missing || []).length ? ': ' + o.missing.map(x => `<bdi dir="ltr">${H(x.n)}× ${H(x.name)}</bdi>`).join('، ') : '، كل القطع اتسكانت وفاضل القفل'}` : o.st === 'unprinted' ? 'فاتورته لسه مااتطبعتش' : '';
-    const gs = b.couriers.map(g => ({ name:g.name, orders:g.orders.map(nowOf) })), show = sum.name ? gs.filter(g => g.name === sum.name) : gs, all = show.flatMap(g => g.orders), left = all.filter(o => o.st !== 'done').length;
+    const gs = b.couriers.map(g => ({ name:g.name, orders:g.orders.map(nowOf) })), show = sum.name ? gs.filter(g => g.name === sum.name) : gs, all = show.flatMap(g => g.orders), left = all.filter(o => o.st !== 'done').length, one = sum.id && all.find(o => o.id === sum.id);
+    if(one) return seeHtml(one, why(one));
     const card = g => { const a = g.orders.filter(o => o.st !== 'done'), k = g.orders.filter(o => o.st === 'done');
       return `<div class="pd-g">${sum.name ? '' : `<h4><bdi>${H(g.name)}</bdi><em class="${a.length ? '' : 'k'}">${a.length ? 'فاضل ' + a.length : 'خلص'}</em><small>خلص ${k.length} من ${g.orders.length}</small></h4>`}
-        ${a.length ? `<h5>لسه (${a.length})</h5><div class="pd-n">${a.map(o => { const w = why(o); return `<span>${o.fast ? '⚡ ' : ''}<bdi>${H(o.no)}</bdi>${w ? `<small>${w}</small>` : ''}</span>`; }).join('')}</div>` : ''}
-        ${k.length ? `<h5>خلص (${k.length})</h5><div class="pd-n">${k.map(o => `<span class="k"><bdi>${H(o.no)}</bdi>${sum.name ? `<small>${[o.by && H(o.by), o.at && clock(o.at)].filter(Boolean).join(' · ') || 'خرج من غير سكانر'}</small>` : ''}</span>`).join('')}</div>` : ''}</div>`; };
+        ${a.length ? `<h5>لسه (${a.length})</h5><div class="pd-n">${a.map(o => { const w = why(o); return `<button data-id="${H(o.id)}" onclick="PrepDesk.see(this.dataset.id)">${o.fast ? '⚡ ' : ''}<bdi>${H(o.no)}</bdi>${w ? `<small>${w}</small>` : ''}</button>`; }).join('')}</div>` : ''}
+        ${k.length ? `<h5>خلص (${k.length})</h5><div class="pd-n">${k.map(o => `<button class="k" data-id="${H(o.id)}" onclick="PrepDesk.see(this.dataset.id)"><bdi>${H(o.no)}</bdi>${sum.name ? `<small>${[o.by && H(o.by), o.at && clock(o.at)].filter(Boolean).join(' · ') || 'خرج من غير سكانر'}</small>` : ''}</button>`).join('')}</div>` : ''}</div>`; };
     const OUT = { cancelled:'ملغي', merged:'اتدمج', branch:'بيتجهّز في الفرع', back:'رجع من التوزيع' };
     return `<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">${back}<span style="font-size:clamp(26px,3vw,40px);font-weight:900"><bdi>${H(sum.name || 'الدفعة كلها')}</bdi>: ${left ? `فاضل ${left} من ${all.length}` : `خلص كله (${all.length})`}</span><bdi dir="ltr" style="font-size:20px;font-weight:700;color:#cbd5e1">${H(b.code)}</bdi></div>
       <div class="pd-bar"><i style="width:${all.length ? 100 * (all.length - left) / all.length : 0}%"></i></div>${show.map(card).join('')}${!sum.name && b.out.length ? `<div class="pd-g"><h5>خرجوا من الدفعة (${b.out.length})</h5><div style="font-size:18px;font-weight:600">${b.out.map(o => `<bdi>${H(o.no)}</bdi> ${OUT[o.out] || ''}`).join(' · ')}</div></div>` : ''}`;
   }
+  // 👁️ v979: محتويات طلب من الملخص. عرض بس: مابتفتحش الطلب للتحضير، وسكان أي فاتورة بيقفلها
+  function seeHtml(o, why){
+    const S = L.get(o.id), v = S?.items?.length && !S.block && !S.gone ? PrepCore.view(S, S.items, S.cnt).items : sum.items, part = v && o.st !== 'done' && v.some(i => i.done), pcs = v ? v.reduce((s, i) => s + i.need, 0) : 0;
+    const st = o.st === 'done' ? 'خلص' + [o.by && ' · ' + H(o.by), o.at && ' · ' + clock(o.at)].filter(Boolean).join('') : why || 'لسه ماتحضّرش';
+    return `<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><button class="pd-back" onclick="PrepDesk.see()">رجوع</button><span style="font-size:clamp(26px,3vw,40px);font-weight:900">طلب <bdi>${H(o.no)}</bdi></span><span style="font-size:20px;font-weight:700;color:${o.st === 'done' ? '#4ade80' : '#fbbf24'}">${o.fast ? '⚡ مستعجل · ' : ''}${st}</span>${v ? `<span style="font-size:20px;font-weight:700;color:#e6dacb">${pcs} قطعة</span>` : ''}</div>
+      ${v ? v.map(i => itemHtml(i, 'look' + (o.st === 'done' || part && i.done >= i.need ? ' d' : ''), part ? `${i.done}/${i.need}` : '×' + i.need)).join('') || '<div style="font-size:22px;font-weight:700">الطلب ده مفيهوش أصناف متسجلة</div>' : `<div style="font-size:22px;font-weight:700">${H(sum.err || 'بيحمّل المحتويات…')}</div>`}`;
+  }
+  async function see(id){
+    document.activeElement?.blur(); if(order || !sum) return; const box = E('pd-list');
+    if(!id){ const y = sum.y || 0; sum = { code:sum.code, name:sum.name, l:sum.l, b:sum.b }; draw(); box.scrollTop = y; return; }
+    const me = sum = { code:sum.code, name:sum.name, l:sum.l, b:sum.b, id, y:box.scrollTop }; draw(); box.scrollTop = 0;
+    const S = L.get(id); if(S?.items?.length && !S.block && !S.gone) return;
+    try{ me.items = (await api('/api/preparation/desk/items/' + encodeURIComponent(id), { timeout:10000, quiet:true })).items; }catch(e){ me.err = e.offline ? 'مفيش نت، والطلب ده محتوياته مش على اللاب' : 'المحتويات ماوصلتش. ارجع وجرّب تاني'; }
+    if(sum === me && !order) draw();
+  }
+  const itemHtml = (i, cls, qty) => `<div class="pd-i ${cls}">${i.img ? `<img src="${H(thumb(i.img))}" alt="" onerror="this.style.visibility='hidden'">` : '<div class="ph">📦</div>'}
+      <div class="nm">${H(i.name)}${i.bar ? `<code>${H(i.bar)}</code>` : ''}${i.exp ? `<div><span class="ex">راجع التاريخ: <bdi dir="ltr">${H(i.exp)}</bdi></span></div>` : ''}${i.coded || cls.startsWith('look') ? '' : '<small>مالوش باركود: اتأكد من الاسم، واسكان كوده من ورقة الأصناف أو «قطعة من غير باركود» من الكارت</small>'}</div><div class="q">${qty}</div></div>`;
   function draw(hit, bad){
     const hd = E('pd-head'), box = E('pd-list'); hd.style.display = order ? 'flex' : 'none';
     if(!order && sum){ const y = box.scrollTop; box.innerHTML = alertHtml() + sumHtml(); box.scrollTop = y; return; }
@@ -20099,8 +20149,7 @@ const PrepDesk = (() => {
     hd.querySelector('.no').textContent = '#' + order.no; hd.querySelector('.n').textContent = `${order.done} من ${order.need}`;
     hd.querySelector('i').style.width = (order.need ? 100 * order.done / order.need : 0) + '%';
     const rows = [...order.items].sort((a, b) => (a.done >= a.need) - (b.done >= b.need));   // اللي لسه فوق
-    box.innerHTML = alertHtml() + rows.map(i => `<div class="pd-i ${i.done >= i.need ? 'd' : ''} ${i.key === hit ? (bad ? 'hitbad' : 'hit') : ''}">${i.img ? `<img src="${H(thumb(i.img))}" alt="" onerror="this.style.visibility='hidden'">` : '<div class="ph">📦</div>'}
-      <div class="nm">${H(i.name)}${i.bar ? `<code>${H(i.bar)}</code>` : ''}${i.exp ? `<div><span class="ex">راجع التاريخ: <bdi dir="ltr">${H(i.exp)}</bdi></span></div>` : ''}${i.coded ? '' : '<small>مالوش باركود: اتأكد من الاسم، واسكان كوده من ورقة الأصناف أو «قطعة من غير باركود» من الكارت</small>'}</div><div class="q">${i.done >= i.need ? '✓ ' : ''}${i.done}/${i.need}</div></div>`).join('');
+    box.innerHTML = alertHtml() + rows.map(i => itemHtml(i, `${i.done >= i.need ? 'd' : ''} ${i.key === hit ? (bad ? 'hitbad' : 'hit') : ''}`, `${i.done >= i.need ? '✓ ' : ''}${i.done}/${i.need}`)).join('');
     const h = box.querySelector('.hit,.hitbad'); if(h) h.scrollIntoView({ block:'nearest' });
   }
   const idle = () => { msg('', 'اسكان الفاتورة', `الكود اللي فوق · اتحضّر النهارده ${Math.max(info.done || 0, [...L.values()].filter(S => S.done && today(S.done.at)).length)}`); draw(); };
@@ -20363,7 +20412,7 @@ const PrepDesk = (() => {
   const flush = () => { clearTimeout(flushT); const x = NO(); if(x){ const b = burst(); if(!b) return go(buf); buf = b; x.value = ''; x.blur(); } const c = buf.trim(); buf = ''; gaps = []; if(c.length >= 3) push(c); };
   function key(e){
     if(!on || e.ctrlKey || e.metaKey || /^F\d+$/.test(e.key)) return;
-    if(e.key === 'Escape' && sum && !order){ sum = null; draw(); return; }
+    if(e.key === 'Escape' && sum && !order){ if(sum.id) see(); else goSum(); return; }
     const box = NO(); if(box && e.key === 'Escape'){ box.value = ''; box.blur(); return; }
     e.stopPropagation(); if(!box || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Tab') e.preventDefault();
     if(box && (e.key === 'Backspace' || e.key === 'Delete')){ buf = ''; gaps = []; return; }
@@ -20385,7 +20434,7 @@ const PrepDesk = (() => {
     // 👆 v975: الدوسة على طلب مركون = سكان فاتورته
     pick(id){ document.activeElement?.blur(); if(!order && !busy) push(id); },
     go(){ go(''); },
-    sum(code, name){ document.activeElement?.blur(); if(order) return; sum = code ? { code, name:name || null } : null; draw(); E('pd-list').scrollTop = 0; },
+    sum:(code, name) => goSum(code, name), see, all:more => allBatches(more),
     // 📋 v970: «ابدأ» من القايمة = كأن الفاتورة اتسكانت
     async start(id){ await this.open(); if(order?.id !== id) push(id); },
     close(){ on = false; E('pd').style.display = 'none'; try{ lock?.release(); }catch(_){} lock = null; window.speechSynthesis?.cancel(); loadPrepOrders(); },
