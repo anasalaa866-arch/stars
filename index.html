@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
+  Stars v979 — 🏠 طلبات بيتلاكس متعلّمة بالبرتقالي عند المندوب (2027-01-02)
   Stars v978 — 📋 كل الطبعات المفتوحة على شاشة التحضير، الأقدم فوق (2027-01-02)
   Stars v977 — 🎨 ألوان هوية كافي لاكس الجديدة: عنابي ورملي وبيج في الوضع الفاتح والليلي. ألوان الحالات وطرق الدفع ووضع طلبات زي ما هي، والكلام في الوضع الليلي بقى مقروء (2026-12-31)
   Stars v976 — ➕ السكانر في شاشة التحضير بيقرا العلامات اللي في الباركود (+ . _ / ومسافة)، ورقم الدفعة وكارت المندوب بيفتحوا ملخص طلباتهم، والباركود تحت اسم الصنف، وخانة تفتح الطلب برقمه (2026-12-30)
@@ -534,6 +535,9 @@ a{color:inherit;text-decoration:none}
 .order-card.pending-pickup{border-color:rgba(245,158,11,.3);background:linear-gradient(180deg,rgba(245,158,11,.05),var(--card))}
 .order-card.late-order{border-color:rgba(239,68,68,.4);background:linear-gradient(180deg,rgba(239,68,68,.05),var(--card))}
 .order-card.risk-high{border:2px solid #dc2626;background:linear-gradient(180deg,rgba(220,38,38,.09),var(--card))}
+.order-card.bx-order{border:2px solid #f97316}
+.order-card.bx-order.risk-high{border-color:#dc2626}
+.bx-bar{background:#f97316;color:#1a0d00;font-size:12.5px;font-weight:800;padding:7px 12px;text-align:center;line-height:1.6}
 .risk-bar{background:#dc2626;color:#fff;font-size:12.5px;font-weight:800;padding:6px 12px;text-align:center}
 .order-card.cancelled-order{border-color:rgba(239,68,68,.5);background:linear-gradient(180deg,rgba(239,68,68,.08),var(--card));opacity:.92}
 .order-card-head{padding:12px 14px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;cursor:pointer}
@@ -2745,7 +2749,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v978';
+const STARS_BUILD = 'v979';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -17055,7 +17059,8 @@ function predRender(){
     const shown = q ? list.filter(o => [o.id, o.name, o.phone, o.area, o.addr].join(' ').toLowerCase().includes(q)) : list;
     box.innerHTML = `<div style="margin:10px 0 8px;padding:10px 12px;border-radius:12px;background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.3);font-size:12.5px;line-height:1.7">
         🔮 <b>${list.length} طلب متوقع ينزلك</b><br><span style="color:var(--muted)">طلبات لسه متوزعتش، والتوقع إنها هتنزلك (من التوزيع اللي فات في نفس المنطقة). ده توقع بس — التوزيع النهائي من المحاسب.</span></div>`
-      + (shown.length ? shown.map(o => `<div class="order-card${o.riskHigh ? ' risk-high' : ''}" style="opacity:.95">
+      + (shown.length ? shown.map(o => `<div class="order-card${o.riskHigh ? ' risk-high' : ''}${isBxOrder(o) ? ' bx-order' : ''}" style="opacity:.95">
+          ${bxBar(o)}
           ${o.riskHigh ? '<div class="risk-bar">🚨 طلب High risk — اتصل بالعميل وأكد قبل ما تتحرك</div>' : ''}
           <div class="order-card-head" style="cursor:default">
             <div style="flex:1;min-width:0">
@@ -17154,6 +17159,13 @@ function _partialHint(o){
   return (o && !o.paid && pre > 0.01)
     ? `<div style="font-size:11px;color:#f59e0b;margin-top:4px">💳 العميل دافع ${pre.toLocaleString()} ج مقدّماً — حصّل ${codOf(o).toLocaleString()} بس</div>` : '';
 }
+// 🏠 v979: طلب بيتلاكس — المندوب لازم يعرّف نفسه من بيتلاكس مش من كافيلاكس
+const isBxOrder = o => !!o && o.brand === 'beitlax';
+function bxBar(o){
+  if(!isBxOrder(o)) return '';
+  const no = String(o.bx_name || '').replace(/^#/, '');
+  return `<div class="bx-bar">🏠 طلب بيتلاكس${no ? ` <span style="direction:ltr;display:inline-block">${escapeHtml(no)}</span>` : ''}<br>قول للعميل: «أنا جاي لحضرتك من طرف بيتلاكس»</div>`;
+}
 function renderOrderCard(o, tabId){
   const isExpress = o.deliveryType === 'express';
   const isLate = isOrderLate(o);
@@ -17173,7 +17185,7 @@ function renderOrderCard(o, tabId){
 
   const addr = [o.addr, o.addr2, o.area].filter(Boolean).join(' - ');
   const notes = [];
-  if(o.customerNote) notes.push({ label: 'ملاحظة العميل', text: o.customerNote, color: '#60a5fa' });
+  if(o.customerNote) notes.push({ label: isBxOrder(o) ? 'بيانات طلب بيتلاكس' : 'ملاحظة العميل', text: o.customerNote, color: '#60a5fa' });
   if(o.orderNote && o.orderNote !== o.customerNote) notes.push({ label: 'ملاحظة الإدارة', text: o.orderNote, color: '#fbbf24' });
   if(o.courierNote) notes.push({ label: 'ملاحظتك', text: o.courierNote, color: '#34d399' });
 
@@ -17236,9 +17248,10 @@ function renderOrderCard(o, tabId){
 
   const extraClass = tabId === 'new-orders' ? 'pending-pickup' : tabId === 'cancelled' ? 'cancelled-order' : (isLate ? 'late-order' : '');
 
-  return `<div class="order-card ${extraClass}${o.riskHigh && tabId !== 'cancelled' ? ' risk-high' : ''}" id="card-${o.id}" onclick="toggleCard(event, '${o.id}')">
+  return `<div class="order-card ${extraClass}${o.riskHigh && tabId !== 'cancelled' ? ' risk-high' : ''}${isBxOrder(o) ? ' bx-order' : ''}" id="card-${o.id}" onclick="toggleCard(event, '${o.id}')">
     ${seqBadge}
     ${o.riskHigh && tabId !== 'cancelled' ? '<div class="risk-bar">🚨 طلب High risk — اتصل بالعميل وأكد قبل ما تتحرك</div>' : ''}
+    ${bxBar(o)}
     <div class="order-card-head">
       <div style="flex:1;min-width:0">
         <div class="order-id">${o.id}</div>
@@ -17272,7 +17285,7 @@ function renderOrderCard(o, tabId){
       </div>` : ''}
       ${notes.map(n => `<div class="order-note-box" style="border-color:${n.color}33;background:${n.color}14">
         <div class="order-note-label" style="color:${n.color}">${n.label}</div>
-        <div>${escapeHtml(n.text)}</div>
+        <div style="white-space:pre-line">${escapeHtml(n.text)}</div>
       </div>`).join('')}
       ${actionsHtml}
     </div>
