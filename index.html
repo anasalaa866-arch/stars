@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   ═══════════════════════════════════════════════════════════════════
+  Stars v978 — 📋 كل الطبعات المفتوحة على شاشة التحضير، الأقدم فوق (2027-01-02)
   Stars v977 — 🎨 ألوان هوية كافي لاكس الجديدة: عنابي ورملي وبيج في الوضع الفاتح والليلي. ألوان الحالات وطرق الدفع ووضع طلبات زي ما هي، والكلام في الوضع الليلي بقى مقروء (2026-12-31)
   Stars v976 — ➕ السكانر في شاشة التحضير بيقرا العلامات اللي في الباركود (+ . _ / ومسافة)، ورقم الدفعة وكارت المندوب بيفتحوا ملخص طلباتهم، والباركود تحت اسم الصنف، وخانة تفتح الطلب برقمه (2026-12-30)
   Stars v975 — 👆 الطلبات المركونة في شاشة التحضير بتتفتح بالدوسة، واللي كل قطعه اتسكانت مكتوب عليه إنه فاضله القفل (2026-12-30)
@@ -2744,7 +2745,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 // 🏷️ v832: رقم نسخة ستارز — deploy.sh بيختمه مع كل رفعة ويتأكد إن
 //   اللي على جيت هب هو نفسه. من غيره كان الرفع بيقول «متطابق» وهو
 //   بيقارن الكوميت بس، مش محتوى الملف اللي الكاشير بيفتحه فعلاً.
-const STARS_BUILD = 'v977';
+const STARS_BUILD = 'v978';
 const DEFAULT_API = 'https://orderpro-backend-production.up.railway.app';
 
 // ===== STATE =====
@@ -19941,6 +19942,13 @@ window.maiSend = async function(){
 #pd .pd-b>button{font-family:inherit;color:inherit;text-align:right;cursor:pointer;background:#2b262a;border:2px solid #6b5f63;border-radius:16px;padding:12px 18px;display:grid;gap:8px}#pd .pd-b>button.d{background:#0c2a22;border-color:#15803d}
 #pd .pd-b>button:hover,#pd .pd-b>button:focus-visible{border-color:#93c5fd}
 #pd button.pd-code{font-family:inherit;font-size:20px;font-weight:700;color:#e6dacb;background:#353035;border:1px solid #6b5f63;border-radius:10px;padding:6px 14px;cursor:pointer}#pd button.pd-code.o{color:#fbbf24;font-size:18px}#pd button.pd-code:hover,#pd button.pd-code:focus-visible{border-color:#93c5fd}
+/* كل الطبعات لازم تبان من غير تمرير: اللي واقف بعيد بالسكانر مش هينزّل الشاشة */
+.pd-rs{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:9px}.pd-rs>.now,.pd-rs>.pd-b{grid-column:1/-1}
+#pd button.pd-r{font-family:inherit;font-size:18px;font-weight:700;color:#fff;text-align:right;cursor:pointer;background:#2b262a;border:2px solid #6b5f63;border-radius:12px;padding:5px 12px 9px;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;position:relative;overflow:hidden}#pd button.pd-r.now{border-color:#22c55e;padding:7px 16px;gap:4px 16px;font-size:20px}#pd button.pd-r:hover,#pd button.pd-r:focus-visible{border-color:#93c5fd}
+.pd-r b{font-size:22px;font-weight:900;color:#fbbf24}.pd-r.now b{font-size:30px}.pd-r small{font-size:16px;color:#e6dacb}.pd-r em{font-style:normal;font-size:16px;background:#fbbf24;color:#1a1719;border-radius:99px;padding:0 12px}.pd-r em.k{background:#22c55e}
+.pd-r .pd-bar{position:absolute;inset:auto 0 0;height:5px;border-radius:0}.pd-r.now .pd-bar{position:static;flex:1 1 150px;height:12px;border-radius:99px}
+.pd-b.s{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px}#pd .pd-b.s>button{padding:5px 14px 9px;gap:5px;border-radius:12px}.pd-b.s b{font-size:21px}.pd-b.s b span{font-size:23px}.pd-b.s small{display:none}.pd-b.s .pd-bar{height:7px}
+.pd-old{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:18px;font-weight:700;color:#e6dacb}
 #pd button.pd-back{font-family:inherit;font-size:20px;font-weight:800;background:#1d4ed8;color:#fff;border:0;border-radius:10px;padding:9px 22px;cursor:pointer}
 .pd-g{background:#242124;border:1px solid #4a4146;border-radius:14px;padding:14px 18px;display:grid;gap:10px}.pd-g h4{margin:0;font-size:24px;font-weight:800;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}.pd-g h4 small{font-size:18px;font-weight:700;color:#e6dacb}.pd-g h4 em{font-style:normal;color:#fbbf24}.pd-g h4 em.k{color:#4ade80}
 .pd-g h5{margin:4px 0 0;font-size:18px;font-weight:700;color:#e6dacb}.pd-n{display:flex;flex-wrap:wrap;gap:8px}.pd-n>span{background:#2a1e0d;border:1px solid #b45309;border-radius:10px;padding:6px 14px;font-size:21px;font-weight:800;max-width:100%}.pd-n>span.k{background:#0c2a22;border-color:#15803d}.pd-n small{display:block;font-size:15px;font-weight:600;color:#fcd34d}.pd-n .k small{color:#bbf7d0}
@@ -20049,12 +20057,16 @@ const PrepDesk = (() => {
 
   // ── الرسم ──
   function msg(cls, a, b){ const m = E('pd-msg'); m.className = cls; m.children[0].textContent = a || ''; m.children[1].textContent = b || ''; }
-  // 📋 v969: الفاضل من الدفعة لكل مندوب، بين طلب وطلب
+  // 📋 v978: كل الطبعات اللي لسه فيها باقي، سطر لكل واحدة والأقدم فوق. اللي شغالين فيها مناديبها مفتوحين تحتها
   function batchHtml(b){
     if(!b) return '';
-    const bar = (d, t) => `<div class="pd-bar"><i style="width:${t ? 100 * d / t : 0}%"></i></div>`;
-    return `<div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><span style="font-size:clamp(28px,3.2vw,44px);font-weight:900">${b.left ? `فاضل ${b.left} من ${b.total}` : `الدفعة خلصت كلها (${b.total})`}</span><button class="pd-code" data-c="${H(b.code)}" onclick="PrepDesk.sum(this.dataset.c)"><bdi dir="ltr">${H(b.code)}</bdi></button>${(b.others || []).map(o => `<button class="pd-code o" data-c="${H(o.code)}" onclick="PrepDesk.sum(this.dataset.c)">وفاضل ${o.left} في <bdi dir="ltr">${H(o.code)}</bdi></button>`).join('')}</div>${bar(b.done, b.total)}
-      <div class="pd-b">${b.couriers.map(g => `<button class="${g.left ? '' : 'd'}" data-c="${H(b.code)}" data-g="${H(g.name)}" onclick="PrepDesk.sum(this.dataset.c, this.dataset.g)"><b><bdi>${H(g.name)}</bdi><span>${g.left ? 'فاضل ' + g.left : 'خلص'}</span></b>${bar(g.done, g.total)}<small>${g.nos.length ? `<bdi dir="ltr">${g.nos.map(H).join(' · ')}</bdi>` : `خلص ${g.done} من ${g.total}`}</small></button>`).join('')}</div>`;
+    const bar = (d, t) => `<div class="pd-bar"><i style="width:${t ? 100 * d / t : 0}%"></i></div>`, code = c => `<bdi dir="ltr">${H(c)}</bdi>`;
+    if(!b.left) return `<div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap"><span style="font-size:clamp(28px,3.2vw,44px);font-weight:900">الدفعة خلصت كلها (${b.total})</span><button class="pd-code" data-c="${H(b.code)}" onclick="PrepDesk.sum(this.dataset.c)">${code(b.code)}</button></div>${bar(1, 1)}`;
+    const open = b.open || [{ ...b, now:true }, ...(b.others || [])], rows = open.filter(o => !o.old), old = open.filter(o => o.old);   // من غير open = السيرفر لسه القديم
+    const many = open.length > 1, tiles = `<div class="pd-b${many ? ' s' : ''}">${b.couriers.map(g => `<button class="${g.left ? '' : 'd'}" data-c="${H(b.code)}" data-g="${H(g.name)}" onclick="PrepDesk.sum(this.dataset.c, this.dataset.g)"><b><bdi>${H(g.name)}</bdi><span>${g.left ? 'فاضل ' + g.left : 'خلص'}</span></b>${bar(g.done, g.total)}<small>${g.nos.length ? `<bdi dir="ltr">${g.nos.map(H).join(' · ')}</bdi>` : `خلص ${g.done} من ${g.total}`}</small></button>`).join('')}</div>`;
+    return (many ? `<div style="font-size:24px;font-weight:900">الطبعات المفتوحة (${open.length}) · فاضل ${open.reduce((s, o) => s + o.left, 0)} طلب</div>` : '')
+      + '<div class="pd-rs">' + rows.map(o => `<button class="pd-r${o.now ? ' now' : ''}" data-c="${H(o.code)}" onclick="PrepDesk.sum(this.dataset.c)"><b>فاضل ${o.left}${o.total && (o.now || o.done) ? ' من ' + o.total : ''}</b>${code(o.code)}${o.at && (o.now || !o.fast) ? `<small>${o.now ? 'اتطبعت ' : ''}${clock(o.at)}</small>` : ''}${o.fast ? `<em>⚡ ${o.fast} مستعجل</em>` : ''}${o.now && many ? '<em class="k">شغالين فيها</em>' : ''}${o.total ? bar(o.done, o.total) : ''}</button>${o.now ? tiles : ''}`).join('') + '</div>'
+      + (old.length ? `<div class="pd-old">من قبل النهارده: ${old.map(o => `<button class="pd-code o" data-c="${H(o.code)}" onclick="PrepDesk.sum(this.dataset.c)">فاضل ${o.left} في ${code(o.code)}</button>`).join('')}</div>` : '');
   }
   // 👆 v976: ملخص الدفعة أو المندوب. عرض بس، وأول ما فاتورة تتسكان بيتقفل لوحده
   let sum = null;
